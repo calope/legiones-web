@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Legiones: mando en vivo</title>
+<meta name="claude:search" content="Legiones, batalla táctica de romanos contra galos vista desde arriba, al estilo de Praetorians. El jugador elige sus cohortes y arqueros, las mueve tocando el mapa, les cambia la formación y las manda atacar mientras la simulación corre en tiempo real dentro del navegador con Python (Pyodide).">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="campo"></canvas>
+
+<header id="barra">
+  <strong>Legiones</strong>
+  <button id="b-pausa" title="Espacio">Pausa</button>
+  <button id="b-velocidad" title="V">×1</button>
+  <button id="b-encuadrar" title="E">Encuadrar</button>
+  <button id="b-reiniciar">Reiniciar</button>
+  <span id="reloj"></span>
+  <span id="ritmo" title="Pasos de simulación por segundo: los que salen y los que el equipo podría dar"></span>
+</header>
+
+<div id="avisos"></div>
+
+<section id="panel">
+  <div id="tropas"></div>
+  <div id="ficha" hidden>
+    <div id="ficha-titulo">
+      <b id="f-nombre"></b>
+      <span id="f-datos"></span>
+      <button id="b-soltar" title="Esc">Soltar</button>
+    </div>
+    <div id="f-estado"></div>
+    <div id="f-formaciones" class="fila"></div>
+    <div id="f-ordenes" class="fila"></div>
+  </div>
+  <div id="ayuda">Toca una tropa tuya para elegirla. Luego toca el suelo para marchar o una tropa enemiga para atacarla.
+    Arrastra para mover el mapa; rueda o pellizco para acercar.</div>
+</section>
+
+<div id="fin" hidden>
+  <p id="fin-texto"></p>
+  <button id="b-otra">Otra batalla</button>
+  <button id="b-seguir">Seguir mirando</button>
+</div>
+
+<div id="carga"><div><h1>Legiones</h1><p id="carga-texto">Arrancando…</p></div></div>
+
+<script src="js/mando.js"></script>
+</body>
+</html>

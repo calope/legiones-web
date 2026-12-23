@@ -1,0 +1,664 @@
+// Mando en vivo: dibuja el estado que manda el obrero (Pyodide con la lógica) y le pasa las
+// órdenes del jugador. Todos los colores, tamaños y textos llegan en `D` (YAML de la lógica,
+// de la vista cenital y de config/mando.yaml); aquí no hay cifras de juego.
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const lienzo = $("campo");
+const ctx = lienzo.getContext("2d");
+const obrero = new Worker("js/obrero.js");
+const PI = Math.PI;
+const SOLDADO = 5, VUELO = 9;                       // columnas de las tablas del puente
+const GIRO_PAPEL = [0, -PI / 2, PI / 2, PI, 0];     // hacia dónde mira cada papel bajo techo
+const BAJO_TECHO = [false, false, false, false, true];
+
+let D = null;                 // lo que no cambia: fichas, formaciones, mapa, colores
+let V = null, DB = null;      // atajos: D.vista y D.dibujo
+let estado = null;            // último estado recibido
+let vuelo = new Float32Array(0);
+let terreno = null, marcas = null, ctxMarcas = null;
+const figuras = new Map();    // uid·4096 + soldado -> {x, y, mx, my, papel, fila, vez}
+const radios = new Map();     // uid -> radio de la tropa (m)
+let destellos = [];           // {x, y, color, hasta}
+let camara = { x: 0, y: 0, z: 4 };
+let encuadrada = false;
+let elegida = null;           // uid de la tropa elegida
+let fichaDe = null;           // uid con el que se montaron los botones
+let pausa = false, velocidad = 0, finVisto = false;
+let pasoVisto = 0, vez = 0, antesCuadro = 0;
+const medidas = [];           // [ms, paso] para saber los pasos por segundo que salen
+let costePaso = 0;            // ms de Python por paso (media móvil)
+
+// ---- utilidades ------------------------------------------------------------------------------
+const mandar = (tipo, cosas = {}) => obrero.postMessage({ tipo, ...cosas });
+const unidad = (uid) => estado && estado.unidades.find((u) => u.id === uid);
+const info = (uid) => D.unidades[uid];
+const colores = (bando) => V.bandos[bando] || V.bandos.otro;
+const viva = (u) => !u.fuera && u.hombres > 0;
+const mia = (uid) => info(uid).bando === D.mando.bando;
+
+// Dos números fijos de -1 a 1 para cada cosa (desorden de un soldado, dónde cae un tiro)
+function azar(a, b) {
+  let h = (Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return [((h & 0xffff) / 0x7fff) - 1, ((h >>> 16) / 0x7fff) - 1];
+}
+
+const aPantalla = (x, y) => [innerWidth / 2 + (x - camara.x) * camara.z, innerHeight / 2 - (y - camara.y) * camara.z];
+const aMundo = (px, py) => [camara.x + (px - innerWidth / 2) / camara.z, camara.y - (py - innerHeight / 2) / camara.z];
+
+// ---- mensajes del obrero ---------------------------------------------------------------------
+const recibir = {
+  carga: (m) => { $("carga-texto").textContent = m.texto; },
+  error: (m) => {
+    $("carga").hidden = false;
+    $("carga").classList.add("error");
+    $("carga-texto").textContent = m.texto;
+  },
+  inicio: (m) => {
+    D = JSON.parse(m.texto);
+    V = D.vista;
+    DB = D.dibujo;
+    pintarTerreno(new Uint8ClampedArray(m.rgba));
+    figuras.clear();
+    radios.clear();
+    destellos = [];
+    medidas.length = 0;
+    estado = null;
+    encuadrada = finVisto = false;
+    elegida = fichaDe = null;
+    $("fin").hidden = true;
+    $("avisos").textContent = "";
+    montarTropas();
+    $("carga").hidden = true;
+  },
+  estado: (m) => {
+    const e = JSON.parse(m.texto);
+    estado = e;
+    vuelo = new Float32Array(m.vuelo);
+    tomarSoldados(e, new Float32Array(m.soldados));
+    e.bajas.forEach(([x, y]) => marcarCaido(x, y));
+    e.chispas.forEach(([x, y, clase]) => chispa(x, y, clase));
+    e.avisos.forEach(([uid, texto]) => avisar(`${info(uid).nombre}: ${texto}`, colores(info(uid).bando)[0]));
+    if (m.pasos) {
+      costePaso += (m.ms / m.pasos - costePaso) * (costePaso ? 0.1 : 1);
+      medidas.push([performance.now(), e.paso]);
+      while (medidas.length > 2 && medidas[0][0] < performance.now() - 3000) medidas.shift();
+    }
+    if (!encuadrada) encuadrar();
+    if (e.fin && !finVisto) {
+      finVisto = true;
+      $("fin-texto").textContent = e.fin;
+      $("fin").hidden = false;
+    }
+    if (elegida !== null && !viva(unidad(elegida))) elegir(null);
+    ponerPanel();
+  },
+  respuesta: (m) => {
+    if (!m.hecho) avisar(`${info(m.unidad).nombre}: ${m.motivo}`, DB.aviso.rechazo);
+  },
+  medida: (m) => { window.mando.medida = m; },
+};
+obrero.onmessage = (e) => recibir[e.data.tipo](e.data);
+obrero.onerror = (e) => recibir.error({ texto: e.message });
+
+function tomarSoldados(e, tabla) {
+  vez += 1;
+  let i = 0;
+  for (const u of e.unidades) {
+    const f = D.formaciones[u.formacion];
+    const multiplo = u.rota ? V.movimiento.desorden_rota : 1;
+    const desorden = (u.rota && !f.desorden ? D.formaciones.masa.desorden : f.desorden) * multiplo;
+    const r = (u.rumbo * PI) / 180;
+    const ax = Math.sin(r), ay = Math.cos(r);
+    let radio = 0;
+    for (let k = 0; k < u.n; k++, i += SOLDADO) {
+      const id = tabla[i + 4], clave = u.id * 4096 + id;
+      let mx = tabla[i], my = tabla[i + 1];
+      radio = Math.max(radio, Math.hypot(mx - u.pos[0], my - u.pos[1]));
+      if (desorden) {
+        const [a, b] = azar(u.id + 1, id);
+        mx += u.rota ? a * desorden : ay * a * desorden - ax * Math.abs(b) * desorden;
+        my += u.rota ? b * desorden : -ax * a * desorden - ay * Math.abs(b) * desorden;
+      }
+      const fig = figuras.get(clave) || { x: mx, y: my };
+      fig.mx = mx; fig.my = my; fig.papel = tabla[i + 2]; fig.fila = tabla[i + 3]; fig.vez = vez; fig.uid = u.id;
+      figuras.set(clave, fig);
+    }
+    radios.set(u.id, radio);
+  }
+  for (const [clave, fig] of figuras) if (fig.vez !== vez) figuras.delete(clave);
+}
+
+// ---- terreno (se pinta una vez) --------------------------------------------------------------
+function pintarTerreno(rgba) {
+  const m = D.mapa, k = DB.px_por_celda, vm = V.mapa;
+  const celdas = document.createElement("canvas");
+  celdas.width = m.nx; celdas.height = m.ny;
+  celdas.getContext("2d").putImageData(new ImageData(rgba, m.nx, m.ny), 0, 0);
+  terreno = document.createElement("canvas");
+  terreno.width = m.nx * k; terreno.height = m.ny * k;
+  const c = terreno.getContext("2d");
+  c.drawImage(celdas, 0, 0, terreno.width, terreno.height);
+  // de aquí en adelante, en metros (la fila 0 es el sur: al dibujarlo con la y hacia arriba queda bien)
+  const escala = k / m.celda;
+  c.setTransform(escala, 0, 0, escala, -m.origen[0] * escala, -m.origen[1] * escala);
+  c.fillStyle = vm.arbol.color; c.strokeStyle = vm.arbol.borde; c.lineWidth = 1 / escala;
+  for (let i = 0; i < m.arboles.length; i += 2) {
+    c.beginPath();
+    c.arc(m.arboles[i], m.arboles[i + 1], DB.arboles.radio, 0, 2 * PI);
+    c.fill(); c.stroke();
+  }
+  c.fillStyle = vm.piedra.color;
+  const lado = DB.piedra_lado;
+  for (let i = 0; i < m.piedras.length; i += 2) c.fillRect(m.piedras[i] - lado / 2, m.piedras[i + 1] - lado / 2, lado, lado);
+  marcas = document.createElement("canvas");
+  marcas.width = terreno.width; marcas.height = terreno.height;
+  ctxMarcas = marcas.getContext("2d");
+  ctxMarcas.setTransform(escala, 0, 0, escala, -m.origen[0] * escala, -m.origen[1] * escala);
+  ctxMarcas.lineCap = "round";
+}
+
+function marcarCaido(x, y) {
+  const [a] = azar(x * 100, y * 100), k = V.tamanos.cadaver, ang = a * PI;
+  ctxMarcas.strokeStyle = V.cadaver;
+  ctxMarcas.lineWidth = DB.cadaver_grosor;
+  ctxMarcas.beginPath();
+  ctxMarcas.moveTo(x - k * Math.cos(ang), y - k * Math.sin(ang));
+  ctxMarcas.lineTo(x + k * Math.cos(ang), y + k * Math.sin(ang));
+  ctxMarcas.stroke();
+}
+
+function chispa(x, y, clase) {
+  const ahora = performance.now();
+  const color = { PARADO: V.chispa_parado, COTA: V.chispa_parado, IMPACTO: V.chispa_impacto }[clase];
+  if (color) {
+    destellos.push({ x, y, color, hasta: ahora + DB.chispa.dura_s * 1000 });
+    return;
+  }
+  const k = DB.corto.lado;                       // corto: queda clavado en el suelo
+  ctxMarcas.strokeStyle = V.proyectiles.sombra;
+  ctxMarcas.lineWidth = DB.corto.grosor;
+  ctxMarcas.beginPath();
+  ctxMarcas.moveTo(x - k, y - k); ctxMarcas.lineTo(x + k, y + k);
+  ctxMarcas.moveTo(x - k, y + k); ctxMarcas.lineTo(x + k, y - k);
+  ctxMarcas.stroke();
+}
+
+// ---- dibujo ----------------------------------------------------------------------------------
+function ajustarLienzo() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  lienzo.width = Math.round(innerWidth * dpr);
+  lienzo.height = Math.round(innerHeight * dpr);
+}
+addEventListener("resize", ajustarLienzo);
+new ResizeObserver(() => { $("avisos").style.top = `${$("barra").offsetHeight + 6}px`; }).observe($("barra"));
+ajustarLienzo();
+
+function encuadrar() {
+  const vivas = estado.unidades.filter(viva);
+  if (!vivas.length) return;
+  const xs = vivas.map((u) => u.pos[0]), ys = vivas.map((u) => u.pos[1]);
+  const g = DB.encuadre.margen_m;
+  const [x0, x1, y0, y1] = [Math.min(...xs) - g, Math.max(...xs) + g, Math.min(...ys) - g, Math.max(...ys) + g];
+  const alto = innerHeight - $("barra").offsetHeight - (innerWidth < 900 ? $("panel").offsetHeight : 0);
+  const z = Math.min(innerWidth / (x1 - x0), alto / (y1 - y0));
+  camara.z = Math.max(DB.encuadre.zoom_min, Math.min(DB.encuadre.zoom_max, z));
+  const corrido = innerWidth < 900 ? ($("panel").offsetHeight - $("barra").offsetHeight) / 2 / camara.z : 0;
+  camara.x = (x0 + x1) / 2;
+  camara.y = (y0 + y1) / 2 - corrido;
+  encuadrada = true;
+}
+
+function mirada(u, f, papel) {
+  let r = (u.rumbo * PI) / 180, techo = f.techo;
+  const man = u.maniobra;
+  if (man) {
+    const hecho = 1 - man[1] / man[3];
+    const giro = { encarar: (man[2] === "derecha" ? PI : -PI) / 2, media_vuelta: PI }[man[0]] || 0;
+    r += giro * hecho;
+    if (man[0] === "formar") techo = D.formaciones[man[2]].techo && hecho > 0.5;
+  }
+  if (!techo) return [r, u.escudos && papel !== 0];
+  return [r + GIRO_PAPEL[papel], BAJO_TECHO[papel]];
+}
+
+function dibujarTropa(u, pasos) {
+  const i = info(u.id), f = D.formaciones[u.formacion], t = V.tamanos, mv = V.movimiento, z = camara.z;
+  const [cEscudo, cBorde, cCuerpo, cBordeCuerpo] = colores(i.bando);
+  const tirador = V.tiradores[i.tipo];
+  const jinete = i.clase === "caballería";
+  const puntas = f.puntas && !u.maniobra && !u.rota;
+  const tope = (u.rota || u.corriendo ? mv.tope_corriendo : mv.tope) * pasos;
+  const fraccion = 1 - Math.pow(1 - mv.fraccion, pasos);
+  const ancho = t.escudo_ancho[i.bando === "roma" ? 0 : 1];
+  const detalle = z >= DB.detalle_desde;
+  const caballos = new Path2D(), cuerpos = new Path2D(), escudos = new Path2D(), techos = new Path2D();
+  const manos = new Path2D(), lanzas = new Path2D();
+  const radio = Math.max(DB.cuerpo_radio, DB.min_px.cuerpo / z);
+  for (let s = 0; s < i.n; s++) {
+    const fig = figuras.get(u.id * 4096 + s);
+    if (!fig) continue;
+    const dx = fig.mx - fig.x, dy = fig.my - fig.y, n = Math.hypot(dx, dy);
+    if (n <= tope || n === 0) { fig.x = fig.mx; fig.y = fig.my; }
+    else if (pasos > 0) {
+      const k = Math.max(tope, n * fraccion) / n;
+      fig.x += dx * k; fig.y += dy * k;
+    }
+    const { x, y } = fig;
+    const [a, techo] = mirada(u, f, fig.papel);
+    const fx = Math.sin(a), fy = Math.cos(a), rx = Math.cos(a), ry = -Math.sin(a);
+    if (jinete) {
+      caballos.moveTo(x - fx * t.caballo[0], y - fy * t.caballo[0]);
+      caballos.lineTo(x + fx * t.caballo[1], y + fy * t.caballo[1]);
+    } else if (puntas && fig.fila < f.filas_con_puntas) {
+      lanzas.moveTo(x + fx * t.lanza[0], y + fy * t.lanza[0]);
+      lanzas.lineTo(x + fx * t.lanza[1], y + fy * t.lanza[1]);
+    }
+    cuerpos.moveTo(x + radio, y);
+    cuerpos.arc(x, y, radio, 0, 2 * PI);
+    if (u.rota) continue;
+    if (techo) {
+      const k = t.techo;
+      techos.moveTo(x + k * (-rx - fx), y + k * (-ry - fy));
+      techos.lineTo(x + k * (rx - fx), y + k * (ry - fy));
+      techos.lineTo(x + k * (rx + fx), y + k * (ry + fy));
+      techos.lineTo(x + k * (-rx + fx), y + k * (-ry + fy));
+      techos.closePath();
+    } else if (tirador) {
+      if (detalle) mano(manos, tirador, x, y, a);
+    } else {
+      const ox = x + fx * t.escudo_delante, oy = y + fy * t.escudo_delante;
+      escudos.moveTo(ox - rx * ancho, oy - ry * ancho);
+      escudos.lineTo(ox + rx * ancho, oy + ry * ancho);
+    }
+  }
+  const fino = DB.borde_px / z;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = V.caballo; ctx.lineWidth = DB.caballo_grosor; ctx.stroke(caballos);
+  ctx.fillStyle = tirador ? cEscudo : cCuerpo; ctx.fill(cuerpos);
+  if (detalle) { ctx.strokeStyle = tirador ? cBorde : cBordeCuerpo; ctx.lineWidth = fino; ctx.stroke(cuerpos); }
+  ctx.lineCap = i.bando === "roma" ? "butt" : "round";
+  ctx.strokeStyle = cEscudo; ctx.lineWidth = Math.max(DB.escudo_grosor, DB.min_px.escudo / z); ctx.stroke(escudos);
+  ctx.lineCap = "butt";
+  if (detalle) { ctx.strokeStyle = cBorde; ctx.lineWidth = fino; ctx.stroke(escudos); }
+  ctx.fillStyle = cEscudo; ctx.fill(techos);
+  ctx.strokeStyle = cBorde; ctx.lineWidth = fino; ctx.stroke(techos);
+  if (tirador) { ctx.strokeStyle = tirador.color; ctx.lineWidth = DB.mano_grosor; ctx.stroke(manos); }
+  ctx.strokeStyle = V.lanza; ctx.lineWidth = Math.max(DB.lanza_grosor, fino); ctx.stroke(lanzas);
+}
+
+// Arco: un arco delante del cuerpo. Honda: una raya a su derecha, hacia delante.
+function mano(camino, tirador, x, y, a) {
+  if (tirador.forma === "arco") {
+    const abre = (tirador.abre * PI) / 180, n = DB.arco_tramos;
+    for (let k = 0; k <= n; k++) {
+      const b = a - abre + (2 * abre * k) / n;
+      const px = x + tirador.radio * Math.sin(b), py = y + tirador.radio * Math.cos(b);
+      if (k) camino.lineTo(px, py); else camino.moveTo(px, py);
+    }
+    return;
+  }
+  const lado = DB.honda_lado, ox = x + lado * Math.cos(a), oy = y - lado * Math.sin(a);
+  camino.moveTo(ox, oy);
+  camino.lineTo(ox + tirador.largo * Math.sin(a), oy + tirador.largo * Math.cos(a));
+}
+
+function dibujarVuelo() {
+  const cp = V.proyectiles, z = camara.z;
+  for (let i = 0; i < vuelo.length; i += VUELO) {
+    const [ox, oy, , , salida, llegada, clase, curvo, blanco] = vuelo.subarray(i, i + VUELO);
+    let dx = vuelo[i + 2], dy = vuelo[i + 3];
+    if (blanco >= 0) {                              // repartidos sobre la tropa a la que van
+      const [a, b] = azar(ox * 1000 + salida, oy * 1000);
+      const r = Math.min(DB.dispersion_blanco, radios.get(blanco) || 0);
+      dx += a * r; dy += b * r;
+    }
+    const k = Math.max(0, Math.min(1, (pasoVisto - salida) / Math.max(1, llegada - salida)));
+    const lejos = Math.hypot(dx - ox, dy - oy);
+    const alto = (q) => (curvo ? cp.altura_curvo * lejos * 4 * q * (1 - q) : 0);
+    const sx = ox + (dx - ox) * k, sy = oy + (dy - oy) * k, ay = sy + alto(k);
+    const forma = cp[D.clases[clase]];
+    if (curvo) {
+      ctx.fillStyle = cp.sombra; ctx.globalAlpha = 0.5;
+      ctx.beginPath(); ctx.arc(sx, sy, DB.min_px.proyectil / z, 0, 2 * PI); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    if (forma.forma === "punto") {
+      ctx.fillStyle = forma.color;
+      ctx.beginPath(); ctx.arc(sx, ay, Math.max(DB.min_px.proyectil, forma.tam * DB.proyectil_px) / z, 0, 2 * PI); ctx.fill();
+      continue;
+    }
+    const q = Math.max(0, k - DB.estela);
+    let vx = sx - (ox + (dx - ox) * q), vy = ay - (oy + (dy - oy) * q + alto(q));
+    const n = Math.hypot(vx, vy) || 1;
+    vx = (vx / n) * forma.largo; vy = (vy / n) * forma.largo;
+    ctx.strokeStyle = forma.color; ctx.lineWidth = Math.max(DB.min_px.proyectil, forma.grosor) / z; ctx.lineCap = "butt";
+    ctx.beginPath(); ctx.moveTo(sx - vx, ay - vy); ctx.lineTo(sx, ay); ctx.stroke();
+  }
+}
+
+function dibujarDestellos(ahora) {
+  destellos = destellos.filter((d) => d.hasta > ahora);
+  const c = DB.chispa, r = Math.max(c.radio, (2 * DB.min_px.proyectil) / camara.z);
+  for (const d of destellos) {
+    ctx.fillStyle = d.color;
+    ctx.beginPath();
+    for (let k = 0; k < c.puntas * 2; k++) {
+      const a = (k * PI) / c.puntas, q = k % 2 ? r / 3 : r;
+      ctx.lineTo(d.x + q * Math.sin(a), d.y + q * Math.cos(a));
+    }
+    ctx.fill();
+  }
+}
+
+function dibujarEleccion() {
+  const u = elegida === null ? null : unidad(elegida);
+  if (!u) return;
+  const s = DB.seleccion, z = camara.z, radio = (radios.get(u.id) || 0) + s.holgura_m;
+  const r = (u.rumbo * PI) / 180, fx = Math.sin(r), fy = Math.cos(r);
+  ctx.strokeStyle = s.color; ctx.fillStyle = s.color; ctx.lineWidth = s.grosor_px / z; ctx.lineCap = "butt";
+  ctx.beginPath(); ctx.arc(u.pos[0], u.pos[1], radio, 0, 2 * PI); ctx.stroke();
+  // hacia dónde mira: una punta sobre el círculo
+  const px = u.pos[0] + fx * radio, py = u.pos[1] + fy * radio, k = s.flecha_m;
+  ctx.beginPath();
+  ctx.moveTo(px + fx * k, py + fy * k);
+  ctx.lineTo(px + fy * k * 0.5, py - fx * k * 0.5);
+  ctx.lineTo(px - fy * k * 0.5, py + fx * k * 0.5);
+  ctx.fill();
+  if (!u.meta) return;
+  ctx.setLineDash(s.raya_px.map((v) => v / z));
+  ctx.beginPath(); ctx.moveTo(u.pos[0], u.pos[1]); ctx.lineTo(u.meta[0], u.meta[1]); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath(); ctx.arc(u.meta[0], u.meta[1], s.meta_m, 0, 2 * PI); ctx.stroke();
+}
+
+function dibujarRotulos(dpr) {
+  const ro = DB.rotulo;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.font = `600 ${ro.px}px -apple-system, "Segoe UI", Roboto, sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const medias = {};                                 // por bando, la y media de sus enemigas
+  for (const bando of new Set(Object.values(D.unidades).map((i) => i.bando))) {
+    const ys = estado.unidades.filter((u) => viva(u) && info(u.id).bando !== bando).map((u) => u.pos[1]);
+    if (ys.length) medias[bando] = ys.reduce((a, b) => a + b, 0) / ys.length;
+  }
+  for (const u of estado.unidades) {
+    if (!viva(u)) continue;
+    const i = info(u.id), texto = `${i.nombre} ${u.hombres}${u.rota ? ` (${D.mando.estados.rota})` : ""}`;
+    const lado = u.pos[1] < (medias[i.bando] ?? -Infinity) ? -1 : 1;   // del lado contrario al enemigo
+    const [x, y] = aPantalla(u.pos[0], u.pos[1] + lado * ((radios.get(u.id) || 0) + ro.alto_m));
+    const w = ctx.measureText(texto).width + 2 * ro.relleno_px, h = ro.px + 2 * ro.relleno_px;
+    ctx.globalAlpha = ro.alfa;
+    ctx.fillStyle = colores(i.bando)[0];
+    ctx.fillRect(x - w / 2, y - h / 2, w, h + ro.barra_px);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = ro.moral_color;
+    ctx.fillRect(x - w / 2, y + h / 2, w * Math.max(0, Math.min(1, u.moral / i.moral)), ro.barra_px);
+    ctx.fillStyle = "#fff";
+    ctx.fillText(texto, x, y);
+    if (u.id === elegida) { ctx.strokeStyle = DB.seleccion.color; ctx.lineWidth = 1.5; ctx.strokeRect(x - w / 2, y - h / 2, w, h + ro.barra_px); }
+  }
+}
+
+function cuadro(ahora) {
+  requestAnimationFrame(cuadro);
+  if (!D || !estado || ahora - antesCuadro < 1000 / DB.fps - 2) return;
+  const dt = Math.min(0.25, (ahora - antesCuadro) / 1000);
+  antesCuadro = ahora;
+  // los pasos que «ve» el dibujo corren detrás del último estado, sin saltos
+  const pasos = pausa ? 0 : dt * D.pasos_por_segundo * D.mando.velocidades[velocidad];
+  pasoVisto = Math.min(estado.paso, Math.max(pasoVisto + pasos, estado.paso - D.mando.pasos_max));
+  const dpr = lienzo.width / innerWidth, z = camara.z, m = D.mapa;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = DB.fondo;
+  ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+  // mundo: metros, con la y hacia arriba
+  ctx.setTransform(z * dpr, 0, 0, -z * dpr, (innerWidth / 2 - camara.x * z) * dpr, (innerHeight / 2 + camara.y * z) * dpr);
+  const ancho = m.nx * m.celda, alto = m.ny * m.celda;
+  ctx.drawImage(terreno, m.origen[0], m.origen[1], ancho, alto);
+  ctx.drawImage(marcas, m.origen[0], m.origen[1], ancho, alto);
+  for (const u of estado.unidades) if (viva(u)) dibujarTropa(u, pasos);
+  dibujarVuelo();
+  dibujarDestellos(ahora);
+  dibujarEleccion();
+  dibujarRotulos(dpr);
+  ponerReloj();
+}
+requestAnimationFrame(cuadro);
+
+// ---- barra, avisos y panel -------------------------------------------------------------------
+function ponerReloj() {
+  const s = Math.floor(estado.paso / D.pasos_por_segundo);
+  $("reloj").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  if (medidas.length < 2) return;
+  const [t0, p0] = medidas[0], [t1, p1] = medidas[medidas.length - 1];
+  const salen = ((p1 - p0) / (t1 - t0)) * 1000;
+  window.mando.pasos_s = salen;
+  window.mando.puede = 1000 / costePaso;
+  $("ritmo").textContent = `${salen.toFixed(0)} pasos/s (puede ${(1000 / costePaso).toFixed(0)})`;
+}
+
+function avisar(texto, color) {
+  const caja = $("avisos");
+  if ([...caja.children].some((a) => a.textContent === texto)) return;
+  const a = document.createElement("div");
+  a.className = "aviso";
+  a.textContent = texto;
+  a.style.background = color;
+  caja.append(a);
+  while (caja.children.length > DB.aviso.max) caja.firstChild.remove();
+  setTimeout(() => a.remove(), DB.aviso.dura_s * 1000);
+}
+
+function boton(texto, alPulsar, titulo) {
+  const b = document.createElement("button");
+  b.textContent = texto;
+  if (titulo) b.title = titulo;
+  b.onclick = alPulsar;
+  return b;
+}
+
+function montarTropas() {
+  const caja = $("tropas");
+  caja.textContent = "";
+  Object.entries(D.unidades).filter(([, i]) => i.bando === D.mando.bando).forEach(([uid, i], k) => {
+    const b = boton("", () => elegir(Number(uid)), `Tecla ${k + 1}`);
+    b.dataset.uid = uid;
+    b.innerHTML = `<span></span><small></small>`;
+    b.firstChild.textContent = i.nombre;
+    caja.append(b);
+  });
+}
+
+const ordenar = (orden, uid = elegida) => uid !== null && mandar("orden", { unidad: uid, orden });
+
+// Órdenes con botón: [nombre en la ficha, rótulo, orden que manda, tecla]
+const BOTONES = [
+  ["mantener", "Mantener", ["mantener"], "m"],
+  ["retirada", "Retirada", ["retirada"], "r"],
+  ["encarar", "Encarar izq.", ["encarar", "izquierda"], "ArrowLeft"],
+  ["encarar", "Encarar der.", ["encarar", "derecha"], "ArrowRight"],
+  ["encarar", "Media vuelta", ["encarar", "espalda"], "ArrowDown"],
+];
+
+function elegir(uid) {
+  elegida = uid;
+  ponerPanel();
+}
+
+function textoEstado(u) {
+  const e = D.mando.estados, man = u.maniobra;
+  if (u.fuera) return e.fuera;
+  if (u.rota) return e.rota;
+  const partes = [man ? e[man[0]].replace("{dato}", man[2]) : D.mando.ordenes[u.orden] || u.orden];
+  if (u.escudos) partes.push(e.escudos);
+  if (u.corriendo) partes.push(e.corriendo);
+  return partes.join(" · ");
+}
+
+function ponerPanel() {
+  if (!estado) return;
+  for (const b of $("tropas").children) {
+    const u = unidad(Number(b.dataset.uid));
+    b.classList.toggle("activo", u.id === elegida);
+    b.classList.toggle("caida", !viva(u) || u.rota);
+    b.lastChild.textContent = `${u.hombres} · ${u.rota ? D.mando.estados.rota : u.formacion}`;
+  }
+  const u = elegida === null ? null : unidad(elegida);
+  $("ficha").hidden = !u;
+  $("ayuda").hidden = !!u;
+  if (!u) { fichaDe = null; return; }
+  const i = info(u.id);
+  if (fichaDe !== u.id) {                         // los botones solo se montan al cambiar de tropa
+    fichaDe = u.id;
+    const propias = mia(u.id);
+    $("f-formaciones").replaceChildren(...(propias && i.ordenes.includes("formar") ? i.formaciones : [])
+      .map((n) => Object.assign(boton(n, () => ordenar(["formar", n])), { value: n })));
+    $("f-ordenes").replaceChildren(...BOTONES.filter(([n]) => propias && i.ordenes.includes(n))
+      .map(([, texto, orden, tecla]) => boton(texto, () => ordenar(orden), `Tecla ${tecla}`)));
+  }
+  $("f-nombre").textContent = i.nombre;
+  const municion = u.municion >= 0 ? ` · ${V.municion} ${u.municion}` : "";
+  $("f-datos").textContent = `${i.tipo} · ${u.hombres}/${i.n} hombres · ${u.formacion}${municion}`;
+  $("f-estado").textContent = `${textoEstado(u)} · moral ${Math.max(0, u.moral)}/${i.moral}`;
+  const hacia = u.maniobra && u.maniobra[0] === "formar" ? u.maniobra[2] : u.formacion;
+  for (const b of $("f-formaciones").children) b.classList.toggle("activo", b.value === hacia);
+}
+
+function ponerPausa(valor) {
+  pausa = valor;
+  mandar("pausa", { valor });
+  $("b-pausa").textContent = pausa ? "Seguir" : "Pausa";
+  $("b-pausa").classList.toggle("activo", pausa);
+}
+
+function cambiarVelocidad() {
+  velocidad = (velocidad + 1) % D.mando.velocidades.length;
+  mandar("velocidad", { valor: D.mando.velocidades[velocidad] });
+  $("b-velocidad").textContent = `×${D.mando.velocidades[velocidad]}`;
+}
+
+function reiniciar() {
+  velocidad = -1;
+  cambiarVelocidad();
+  ponerPausa(false);
+  pasoVisto = 0;
+  mandar("reiniciar");
+}
+
+$("b-pausa").onclick = () => ponerPausa(!pausa);
+$("b-velocidad").onclick = cambiarVelocidad;
+$("b-encuadrar").onclick = () => estado && encuadrar();
+$("b-reiniciar").onclick = reiniciar;
+$("b-otra").onclick = reiniciar;
+$("b-seguir").onclick = () => { $("fin").hidden = true; };
+$("b-soltar").onclick = () => elegir(null);
+document.addEventListener("visibilitychange", () => D && document.hidden && ponerPausa(true));
+
+// ---- ratón, dedos y teclas -------------------------------------------------------------------
+function tropaEn(x, y) {
+  const t = DB.toque;
+  let mejor = null, cerca = Infinity;
+  for (const u of estado.unidades) {
+    if (!viva(u)) continue;
+    const d = Math.hypot(u.pos[0] - x, u.pos[1] - y);
+    const alcance = Math.max((radios.get(u.id) || 0) + t.holgura_m, t.radio_px / camara.z);
+    if (d <= alcance && d < cerca) { mejor = u; cerca = d; }
+  }
+  return mejor;
+}
+
+// Un toque: tropa propia = elegirla · enemiga = atacarla (o tirarle) · suelo = ir
+function tocar(x, y) {
+  if (!estado) return;
+  const u = tropaEn(x, y);
+  const mando = elegida !== null && mia(elegida);
+  if (u && (mia(u.id) || !mando)) return elegir(u.id);
+  if (!mando) return;
+  const sabe = info(elegida).ordenes;
+  ordenar(u ? [sabe.includes("tirar") ? "tirar" : "atacar", u.id] : ["ir", [x, y]]);
+  destellos.push({ x, y, color: DB.seleccion.color, hasta: performance.now() + DB.chispa.dura_s * 1000 });
+}
+
+function acercar(factor, px, py) {
+  const [x, y] = aMundo(px, py), e = DB.encuadre;
+  camara.z = Math.max(e.zoom_min, Math.min(e.zoom_max, camara.z * factor));
+  camara.x = x - (px - innerWidth / 2) / camara.z;
+  camara.y = y + (py - innerHeight / 2) / camara.z;
+}
+
+const dedos = new Map();      // id -> {x, y}
+let arrastre = null;          // {x0, y0, movido}
+const centroDedos = () => {
+  const p = [...dedos.values()];
+  return [(p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)];
+};
+
+lienzo.addEventListener("pointerdown", (e) => {
+  lienzo.setPointerCapture(e.pointerId);
+  dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  arrastre = { x0: e.clientX, y0: e.clientY, movido: dedos.size > 1, pinza: dedos.size > 1 ? centroDedos() : null };
+});
+lienzo.addEventListener("pointermove", (e) => {
+  const dedo = dedos.get(e.pointerId);
+  if (!dedo || !arrastre || !D) return;
+  if (dedos.size === 1) {
+    if (!arrastre.movido && Math.hypot(e.clientX - arrastre.x0, e.clientY - arrastre.y0) < DB.toque.arrastre_px) return;
+    arrastre.movido = true;
+    camara.x -= (e.clientX - dedo.x) / camara.z;
+    camara.y += (e.clientY - dedo.y) / camara.z;
+    dedo.x = e.clientX; dedo.y = e.clientY;
+    return;
+  }
+  dedo.x = e.clientX; dedo.y = e.clientY;
+  const [cx, cy, d] = centroDedos(), [ax, ay, ad] = arrastre.pinza;
+  camara.x -= (cx - ax) / camara.z;
+  camara.y += (cy - ay) / camara.z;
+  acercar(d / Math.max(1, ad), cx, cy);
+  arrastre.pinza = [cx, cy, d];
+});
+const soltar = (e) => {
+  if (!dedos.delete(e.pointerId) || !arrastre) return;
+  if (dedos.size) {                         // queda un dedo: sigue arrastrando desde donde está
+    const [resto] = dedos.values();
+    arrastre = { x0: resto.x, y0: resto.y, movido: true, pinza: null };
+    return;
+  }
+  if (!arrastre.movido && e.type === "pointerup") tocar(...aMundo(e.clientX, e.clientY));
+  arrastre = null;
+};
+lienzo.addEventListener("pointerup", soltar);
+lienzo.addEventListener("pointercancel", soltar);
+lienzo.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  if (D) acercar(Math.pow(DB.encuadre.rueda, -e.deltaY), e.clientX, e.clientY);
+}, { passive: false });
+lienzo.addEventListener("contextmenu", (e) => e.preventDefault());
+
+addEventListener("keydown", (e) => {
+  if (!D || !estado || e.metaKey || e.ctrlKey) return;
+  const propias = [...$("tropas").children].map((b) => Number(b.dataset.uid));
+  const tecla = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const fijas = {
+    " ": () => ponerPausa(!pausa),
+    v: cambiarVelocidad,
+    e: encuadrar,
+    Escape: () => elegir(null),
+    "+": () => acercar(DB.encuadre.tecla, innerWidth / 2, innerHeight / 2),
+    "-": () => acercar(1 / DB.encuadre.tecla, innerWidth / 2, innerHeight / 2),
+  };
+  const de = BOTONES.find(([n, , , t]) => t === tecla && elegida !== null && mia(elegida) && info(elegida).ordenes.includes(n));
+  const numero = Number(tecla) >= 1 && propias[Number(tecla) - 1] !== undefined;
+  const accion = fijas[tecla] || (de && (() => ordenar(de[2]))) || (numero && (() => elegir(propias[Number(tecla) - 1])));
+  if (!accion) return;
+  e.preventDefault();
+  accion();
+});
+
+// Para probar desde la consola (o desde un guion): estado, órdenes y medida de velocidad
+window.mando = {
+  estado: () => estado, datos: () => D, camara, tocar, elegir, ordenar, aPantalla,
+  medir: (pasos = 400, tanda = 2) => mandar("medir", { pasos, tanda }),
+  pasos_s: 0, puede: 0, medida: null,
+};
