@@ -1,8 +1,8 @@
 // Obrero: aquí vive Pyodide con la lógica de Legiones. La página solo dibuja y manda órdenes.
 // Mensajes que recibe: {tipo: "portada"|"mision"|"salir"|"pausa"|"velocidad"|"orden"|"reiniciar"|
-//                             "pilotar"|"medir", ...}
+//                             "mandar"|"pilotar"|"medir", ...}
 // Mensajes que manda:  carga (texto de progreso), listo, portada, inicio, estado, respuesta,
-//                      medida, error.
+//                      mandado, medida, error.
 // La campaña guardada (JSON) la tiene la página (localStorage) y viaja en `guardado`.
 const RAIZ = "/app";
 let pyodide = null, puente = null, partida = null, datos = null;
@@ -92,6 +92,12 @@ const atender = {
     const [hecho, motivo] = JSON.parse(partida.ordenar(m.unidad, JSON.stringify(m.orden)));
     decir("respuesta", { unidad: m.unidad, orden: m.orden, hecho, motivo });
     if (pausa) mandarEstado(0);          // en pausa, que el panel vea la orden ya
+  },
+  mandar: (m) => {                        // a varias tropas o a un grupo (mando.mandar)
+    if (!partida) return;
+    const [hecho, motivo, grupo] = JSON.parse(partida.mandar(JSON.stringify(m.orden)));
+    decir("mandado", { orden: m.orden, hecho, motivo, grupo });
+    if (pausa || grupo) mandarEstado(0);  // que el panel vea ya el grupo nuevo
   },
   medir: (m) => {                         // pasos a toda máquina, para saber cuánto da el equipo
     if (!partida) return;

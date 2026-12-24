@@ -31,7 +31,12 @@ let lente = { k: 1, tx: 0, ty: 0 };   // de metros a píxeles del lienzo en este
 let camara = { x: 0, y: 0, z: 4 };
 let encuadrada = false;
 let elegida = null;           // uid de la tropa elegida
-let fichaDe = null;           // uid con el que se montaron los botones
+let fichaDe = null;           // con qué (tropa o grupo) se montaron los botones
+let varias = [];              // uids de las tropas elegidas a la vez (si es una sola, va en `elegida`)
+let grupoElegido = 0;         // id del grupo elegido (0: ninguno)
+let modoVarias = false;       // «Varias»: tocar una tropa la añade o la quita y arrastrar traza un recuadro
+let recuadro = null;          // [x0, y0, x1, y1] en px mientras se arrastra el recuadro
+let firmaGrupos = "";         // con qué grupos se montaron sus botones
 let pausa = false, velocidad = 0, finVisto = false;
 let pasoVisto = 0, vez = 0, antesCuadro = 0;
 const medidas = [];           // [ms, paso] para saber los pasos por segundo que salen
@@ -75,6 +80,16 @@ function guardarDificultad(clave) {
 }
 const pedirPortada = (abrir = null) => mandar("portada", { guardado: leerCampana(), dificultad: leerDificultad(), abrir });
 const mia = (uid) => info(uid).bando === D.mando.bando;
+const grupo = (gid) => (estado && estado.grupos.find((g) => g.id === gid)) || null;
+const manda = (u) => viva(u) && !u.rota && mia(u.id);          // tropa propia que obedece
+// Las tropas a las que va la orden: las del grupo elegido, las «varias» o la única elegida (si es propia)
+function elegidas() {
+  if (!estado) return [];
+  const g = grupo(grupoElegido);
+  if (g) return g.miembros.filter((uid) => manda(unidad(uid)));
+  if (varias.length) return varias.filter((uid) => manda(unidad(uid)));
+  return elegida !== null && viva(unidad(elegida)) && mia(elegida) ? [elegida] : [];
+}
 
 // Dos números fijos de -1 a 1 para cada cosa (desorden de un soldado, dónde cae un tiro)
 function azar(a, b) {
@@ -119,7 +134,8 @@ const recibir = {
     medidas.length = 0;
     estado = null;
     encuadrada = finVisto = false;
-    elegida = fichaDe = null;
+    elegida = fichaDe = recuadro = null;
+    varias = []; grupoElegido = 0; modoVarias = false; firmaGrupos = "";
     $("fin").hidden = true;
     $("avisos").textContent = "";
     montarTropas();
@@ -150,12 +166,19 @@ const recibir = {
     if (!encuadrada) encuadrar();
     if (e.fin && !finVisto) mostrarFin(e.fin);
     if (elegida !== null && !viva(unidad(elegida))) elegir(null);
+    if (grupoElegido && !grupo(grupoElegido)) elegir(null);                  // el grupo ya no existe
+    if (varias.length && elegidas().length < varias.length) elegirVarias(varias);   // alguna ha caído o se ha roto
     ponerPanel();
     ponerObjetivos();
   },
   respuesta: (m) => {
     Altavoz.orden(m.hecho);
     if (!m.hecho && D) avisar(`${info(m.unidad).nombre}: ${m.motivo}`, DB.aviso.rechazo);
+  },
+  mandado: (m) => {                                 // respuesta a una orden a varias tropas o sobre un grupo
+    Altavoz.orden(m.hecho);
+    if (!m.hecho && D) avisar(m.motivo, DB.aviso.rechazo);
+    if (m.grupo) { modoVarias = false; elegirGrupo(m.grupo); }
   },
   medida: (m) => { window.mando.medida = m; },
 };
@@ -675,23 +698,80 @@ function dibujarDestellos(ahora) {
   }
 }
 
-function dibujarEleccion() {
-  const u = elegida === null ? null : unidad(elegida);
-  if (!u) return;
+// El contorno de una tropa elegida: con peanas, el de la peana; si no, un círculo. Y hacia dónde mira: una punta
+function marcarTropa(u, color, grosor_px, holgura_peana) {
   const s = DB.seleccion, z = camara.z, radio = (radios.get(u.id) || 0) + s.holgura_m;
   const r = (u.rumbo * PI) / 180;
   let fx = Math.sin(r), fy = Math.cos(r), px = u.pos[0] + fx * radio, py = u.pos[1] + fy * radio;
-  ctx.strokeStyle = s.color; ctx.fillStyle = s.color; ctx.lineWidth = s.grosor_px / z; ctx.lineCap = "butt";
-  // con peanas, el contorno de la peana; si no, un círculo. Y hacia dónde mira: una punta
-  const frente = peanas ? Peana.contorno(ctx, u, DB.peana.seleccion.holgura_m) : null;
-  if (frente) { ctx.lineWidth = DB.peana.seleccion.grosor_px / z; [px, py, fx, fy] = frente; }
-  else { ctx.beginPath(); ctx.arc(u.pos[0], u.pos[1], radio, 0, 2 * PI); ctx.stroke(); }
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = grosor_px / z; ctx.lineCap = "butt";
+  const frente = peanas ? Peana.contorno(ctx, u, holgura_peana) : null;
+  if (frente) [px, py, fx, fy] = frente;
+  else { ctx.lineWidth = s.grosor_px / z; ctx.beginPath(); ctx.arc(u.pos[0], u.pos[1], radio, 0, 2 * PI); ctx.stroke(); }
   const k = s.flecha_m;
   ctx.beginPath();
   ctx.moveTo(px + fx * k, py + fy * k);
   ctx.lineTo(px + fy * k * 0.5, py - fx * k * 0.5);
   ctx.lineTo(px - fy * k * 0.5, py + fx * k * 0.5);
   ctx.fill();
+}
+
+// El polígono convexo que envuelve unos puntos [x, y]
+function envolvente(puntos) {
+  const p = [...puntos].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const giro = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const media = (lista) => {
+    const h = [];
+    for (const q of lista) { while (h.length >= 2 && giro(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop(); h.push(q); }
+    h.pop();
+    return h;
+  };
+  return [...media(p), ...media(p.reverse())];
+}
+
+// Varias tropas elegidas (o un grupo): el contorno de cada una en el color de grupo, una envolvente común
+// a rayas, el puesto al que marcha cada una y, si es un grupo de camino, su destino
+function dibujarElegidas(sel) {
+  const G = DB.grupo, z = camara.z, g = grupo(grupoElegido), puntos = [];
+  if (!sel.length) return;
+  for (const u of sel) {
+    marcarTropa(u, G.color, G.grosor_px, G.holgura_m);
+    const radio = (radios.get(u.id) || 0) + G.envolvente_m;
+    for (let k = 0; k < G.lados; k++) puntos.push([u.pos[0] + radio * Math.cos((2 * PI * k) / G.lados), u.pos[1] + radio * Math.sin((2 * PI * k) / G.lados)]);
+    if (u.orden !== "ir" || !u.meta) continue;
+    ctx.lineWidth = G.grosor_px / z;
+    ctx.beginPath(); ctx.arc(u.meta[0], u.meta[1], G.puesto_m, 0, 2 * PI); ctx.stroke();
+  }
+  ctx.strokeStyle = G.color; ctx.lineWidth = G.grosor_px / z;
+  ctx.setLineDash(G.raya_px.map((v) => v / z));
+  ctx.beginPath();
+  envolvente(puntos).forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath(); ctx.stroke();
+  if (g && g.meta && g.centro) {
+    ctx.beginPath(); ctx.moveTo(g.centro[0], g.centro[1]); ctx.lineTo(g.meta[0], g.meta[1]); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(g.meta[0], g.meta[1], G.meta_m, 0, 2 * PI); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+
+// El recuadro con el que se eligen varias (en px de pantalla)
+function dibujarRecuadro(dpr) {
+  if (!recuadro) return;
+  const R = DB.grupo.recuadro, [x0, y0, x1, y1] = recuadro;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = ctx.strokeStyle = R.color; ctx.lineWidth = R.grosor_px;
+  ctx.globalAlpha = R.relleno; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.globalAlpha = 1; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+}
+
+function dibujarEleccion() {
+  const sel = elegidas();
+  if (sel.length > 1 || grupoElegido) return dibujarElegidas(sel.map(unidad));
+  const u = elegida === null ? null : unidad(elegida);
+  if (!u) return;
+  const s = DB.seleccion, z = camara.z;
+  marcarTropa(u, s.color, peanas ? DB.peana.seleccion.grosor_px : s.grosor_px, DB.peana.seleccion.holgura_m);
+  ctx.lineWidth = s.grosor_px / z;
   if (!u.meta) return;
   ctx.setLineDash(s.raya_px.map((v) => v / z));
   ctx.beginPath(); ctx.moveTo(u.pos[0], u.pos[1]); ctx.lineTo(u.meta[0], u.meta[1]); ctx.stroke();
@@ -709,9 +789,11 @@ function dibujarRotulos(dpr) {
     const ys = estado.unidades.filter((u) => viva(u) && info(u.id).bando !== bando).map((u) => u.pos[1]);
     if (ys.length) medias[bando] = ys.reduce((a, b) => a + b, 0) / ys.length;
   }
+  const sel = elegidas(), enGrupo = sel.length > 1 || grupoElegido;
   for (const u of estado.unidades) {
     if (!viva(u)) continue;
-    const i = info(u.id), texto = `${i.nombre} ${u.hombres}${u.rota ? ` (${D.mando.estados.rota})` : ""}`;
+    const i = info(u.id), suyo = u.grupo ? grupo(u.grupo) : null;       // delante, el número de su grupo
+    const texto = `${suyo ? poner(D.mando.grupos.rotulo, suyo) : ""}${i.nombre} ${u.hombres}${u.rota ? ` (${D.mando.estados.rota})` : ""}`;
     const lado = u.pos[1] < (medias[i.bando] ?? -Infinity) ? -1 : 1;   // del lado contrario al enemigo
     const [x, y] = aPantalla(u.pos[0], u.pos[1] + lado * ((radios.get(u.id) || 0) + ro.alto_m));
     const w = ctx.measureText(texto).width + 2 * ro.relleno_px, h = ro.px + 2 * ro.relleno_px;
@@ -724,6 +806,7 @@ function dibujarRotulos(dpr) {
     ctx.fillStyle = "#fff";
     ctx.fillText(texto, x, y);
     if (u.id === elegida) { ctx.strokeStyle = DB.seleccion.color; ctx.lineWidth = 1.5; ctx.strokeRect(x - w / 2, y - h / 2, w, h + ro.barra_px); }
+    if (enGrupo && sel.includes(u.id)) { ctx.strokeStyle = DB.grupo.color; ctx.lineWidth = 1.5; ctx.strokeRect(x - w / 2, y - h / 2, w, h + ro.barra_px); }
   }
 }
 
@@ -778,6 +861,7 @@ function cuadro(ahora) {
   dibujarEleccion();
   if (conFiguras || conPeanas) dibujarEstandartes(dpr);
   dibujarRotulos(dpr);
+  dibujarRecuadro(dpr);
   ponerReloj();
   costeCuadro += (performance.now() - t0 - costeCuadro) * (costeCuadro ? 0.1 : 1);
   window.mando.cuadro_ms = costeCuadro;
@@ -820,7 +904,7 @@ function montarTropas() {
   const caja = $("tropas");
   caja.textContent = "";
   Object.entries(D.unidades).filter(([, i]) => i.bando === D.mando.bando).forEach(([uid, i], k) => {
-    const b = boton("", () => elegir(Number(uid)), `Tecla ${k + 1}`);
+    const b = boton("", () => (modoVarias ? alternar(Number(uid)) : elegir(Number(uid))), `Tecla ${k + 1}`);
     b.dataset.uid = uid;
     b.innerHTML = `<span></span><small></small>`;
     b.firstChild.textContent = i.nombre;
@@ -841,7 +925,98 @@ const BOTONES = [
 
 function elegir(uid) {
   elegida = uid;
+  varias = []; grupoElegido = 0;
   ponerPanel();
+}
+
+// Varias tropas propias a la vez (las que obedecen); si queda una sola, es elegirla
+function elegirVarias(uids) {
+  const vivas = [...new Set(uids)].filter((uid) => manda(unidad(uid)));
+  if (vivas.length < 2) return elegir(vivas.length ? vivas[0] : null);
+  elegida = null; grupoElegido = 0; varias = vivas;
+  ponerPanel();
+}
+
+function elegirGrupo(gid) {
+  elegida = null; varias = []; grupoElegido = gid;
+  ponerPanel();
+}
+
+// Añade una tropa propia a las elegidas o la quita; con un grupo elegido, la mete en el grupo o la saca
+function alternar(uid) {
+  const g = grupo(grupoElegido);
+  if (g) return mandar("mandar", { orden: g.miembros.includes(uid) ? ["quitar", uid] : ["añadir", g.id, uid] });
+  const ya = elegidas();
+  elegirVarias(ya.includes(uid) ? ya.filter((k) => k !== uid) : [...ya, uid]);
+}
+
+// La orden a todas las elegidas: al grupo, o a las tropas sueltas
+const aTodas = (orden) => mandar("mandar", { orden: grupoElegido ? ["grupo", grupoElegido, orden] : ["varias", elegidas(), orden] });
+
+function agrupar() {
+  const uids = elegidas();
+  if (!D || grupoElegido || uids.length < D.grupos.min) return;
+  mandar("mandar", { orden: ["agrupar", uids] });
+}
+
+function ponerVarias(valor) {
+  modoVarias = valor;
+  ponerPanel();
+}
+
+// La fila de grupos: «Varias», «Agrupar» y un botón por grupo, que lo elige entero de un toque
+function ponerGrupos(sel, g) {
+  const t = D.mando.grupos, caja = $("grupos");
+  const firma = JSON.stringify(estado.grupos.map((x) => [x.id, x.nombre]));
+  if (firma !== firmaGrupos || !caja.children.length) {
+    firmaGrupos = firma;
+    caja.replaceChildren(
+      Object.assign(boton(t.varias, () => ponerVarias(!modoVarias), t.varias_titulo), { id: "b-varias" }),
+      Object.assign(boton(t.agrupar, agrupar, t.agrupar_titulo), { id: "b-agrupar" }),
+      ...estado.grupos.map((x) => {
+        const b = boton("", () => elegirGrupo(x.id));
+        b.className = "grupo";
+        b.dataset.grupo = x.id;
+        b.append(Object.assign(document.createElement("span"), { textContent: x.nombre }), document.createElement("small"));
+        return b;
+      }));
+  }
+  $("b-varias").classList.toggle("activo", modoVarias);
+  $("b-agrupar").disabled = !!g || sel.length < D.grupos.min;
+  for (const b of caja.querySelectorAll(".grupo")) {
+    const x = grupo(Number(b.dataset.grupo));
+    b.classList.toggle("activo", x.id === grupoElegido);
+    b.classList.toggle("caida", !x.en_pie.length);
+    b.lastChild.textContent = poner(t.boton, { n: x.en_pie.length, formacion: x.formacion });
+  }
+}
+
+// La ficha de varias tropas o de un grupo: formación del grupo, formación de cada tropa y órdenes para todas
+function ponerFichaVarias(sel, g) {
+  const t = D.mando.grupos, us = sel.map(unidad), fichas = sel.map(info);
+  $("ficha").hidden = false;
+  $("ayuda").hidden = true;
+  const clave = `varias|${g ? g.id : 0}|${sel.join()}`;
+  if (fichaDe !== clave) {
+    fichaDe = clave;
+    const fila = (texto, botones) => (botones.length ? [Object.assign(document.createElement("span"), { textContent: texto, className: "de-fila" }), ...botones] : []);
+    $("f-grupo").replaceChildren(...fila(t.fila_grupo, (g ? D.grupos.formaciones : [])
+      .map((n) => Object.assign(boton(n, () => aTodas(["formación", n]), poner(t.formacion, { nombre: n })), { value: n }))));
+    const formas = [...new Set(fichas.flatMap((i) => (i.ordenes.includes("formar") ? i.formaciones : [])))];
+    $("f-formaciones").replaceChildren(...fila(t.fila_tropas, formas.map((n) => Object.assign(boton(n, () => aTodas(["formar", n])), { value: n }))));
+    $("f-ordenes").replaceChildren(
+      ...BOTONES.filter(([n]) => t.ordenes.includes(n) && fichas.some((i) => i.ordenes.includes(n)))
+        .map(([, texto, orden]) => boton(texto, () => aTodas(orden))),
+      ...(g ? [boton(t.disolver, () => mandar("mandar", { orden: ["disolver", g.id] }))] : []));
+  }
+  $("f-nombre").textContent = g ? g.nombre : poner(t.sueltas, { n: sel.length });
+  $("f-datos").textContent = poner(g ? t.datos_grupo : t.datos, { n: sel.length, hombres: us.reduce((a, u) => a + u.hombres, 0), formacion: g && g.formacion });
+  $("f-estado").textContent = "";
+  const hacia = (u) => (u.maniobra && u.maniobra[0] === "formar" ? u.maniobra[2] : u.formacion);
+  for (const b of $("f-grupo").querySelectorAll("button")) b.classList.toggle("activo", !!g && b.value === g.formacion);
+  for (const b of $("f-formaciones").querySelectorAll("button")) {
+    b.classList.toggle("activo", us.every((u, k) => !fichas[k].formaciones.includes(b.value) || hacia(u) === b.value));
+  }
 }
 
 function textoEstado(u) {
@@ -856,6 +1031,7 @@ function textoEstado(u) {
 
 function ponerPanel() {
   if (!estado) return;
+  const sel = elegidas(), g = grupo(grupoElegido);
   for (const b of $("tropas").children) {
     const u = unidad(Number(b.dataset.uid));
     b.disabled = !u;
@@ -865,21 +1041,26 @@ function ponerPanel() {
       continue;
     }
     b.classList.toggle("activo", u.id === elegida);
+    b.classList.toggle("elegida", u.id !== elegida && sel.includes(u.id));
     b.classList.toggle("caida", !viva(u) || u.rota);
     b.lastChild.textContent = `${u.hombres} · ${u.rota ? D.mando.estados.rota : u.formacion}`;
   }
+  ponerGrupos(sel, g);
+  if (g || sel.length > 1) return ponerFichaVarias(sel, g);
   const u = elegida === null ? null : unidad(elegida);
   $("ficha").hidden = !u;
   $("ayuda").hidden = !!u;
   if (!u) { fichaDe = null; return; }
-  const i = info(u.id);
-  if (fichaDe !== u.id) {                         // los botones solo se montan al cambiar de tropa
-    fichaDe = u.id;
-    const propias = mia(u.id);
+  const i = info(u.id), clave = `${u.id}|${u.grupo}`;
+  if (fichaDe !== clave) {                        // los botones solo se montan al cambiar de tropa (o de grupo)
+    fichaDe = clave;
+    const propias = mia(u.id), suyo = grupo(u.grupo);
+    $("f-grupo").replaceChildren();
     $("f-formaciones").replaceChildren(...(propias && i.ordenes.includes("formar") ? i.formaciones : [])
       .map((n) => Object.assign(boton(n, () => ordenar(["formar", n])), { value: n })));
     $("f-ordenes").replaceChildren(...BOTONES.filter(([n]) => propias && i.ordenes.includes(n))
       .map(([, texto, orden, tecla]) => boton(texto, () => ordenar(orden), `Tecla ${tecla}`)));
+    if (propias && suyo) $("f-ordenes").append(boton(poner(D.mando.grupos.sacar, suyo), () => mandar("mandar", { orden: ["quitar", u.id] })));
   }
   $("f-nombre").textContent = i.nombre;
   const municion = u.municion >= 0 ? ` · ${V.municion} ${u.municion}` : "";
@@ -1148,15 +1329,19 @@ function tropaEn(x, y) {
 }
 
 // Un toque: tropa propia = elegirla · enemiga = atacarla (o tirarle) · suelo = ir
+// Con varias elegidas (o un grupo) la orden va a todas; con «Varias» activo, tocar una tropa propia la añade o la quita
 function tocar(x, y) {
   if (!estado) return;
   if (elegida !== null && !unidad(elegida)) elegida = null;
-  const u = tropaEn(x, y);
-  const mando = elegida !== null && mia(elegida);
-  if (u && (mia(u.id) || !mando)) return elegir(u.id);
-  if (!mando) return;
-  const sabe = info(elegida).ordenes;
-  ordenar(u ? [sabe.includes("tirar") ? "tirar" : "atacar", u.id] : ["ir", [x, y]]);
+  const u = tropaEn(x, y), sel = elegidas();
+  if (u && mia(u.id)) return modoVarias && manda(u) ? alternar(u.id) : elegir(u.id);
+  if (!sel.length) return u ? elegir(u.id) : undefined;
+  if (sel.length > 1 || grupoElegido) aTodas(u ? ["atacar", u.id] : ["ir", [x, y]]);
+  else {
+    const sabe = info(sel[0]).ordenes;
+    ordenar(u ? [sabe.includes("tirar") ? "tirar" : "atacar", u.id] : ["ir", [x, y]], sel[0]);
+  }
+  if (modoVarias) ponerVarias(false);              // dada la orden, el dedo vuelve a mover el mapa
   destellos.push({ x, y, color: DB.seleccion.color, hasta: performance.now() + DB.chispa.dura_s * 1000 });
 }
 
@@ -1167,8 +1352,28 @@ function acercar(factor, px, py) {
   camara.y = y + (py - innerHeight / 2) / camara.z;
 }
 
+// Mantener pulsado sin mover: sobre una tropa propia, la añade a las elegidas (o la quita); en el suelo,
+// lo que se arrastre después es un recuadro
+function mantenida(a) {
+  if (a !== arrastre || a.movido || dedos.size !== 1 || !estado) return;
+  const [x, y] = aMundo(a.x0, a.y0), u = tropaEn(x, y);
+  a.larga = true;
+  destellos.push({ x, y, color: DB.grupo.color, hasta: performance.now() + DB.chispa.dura_s * 1000 });
+  if (u && manda(u)) alternar(u.id); else a.recuadro = true;
+}
+
+// Al soltar el recuadro: quedan elegidas las tropas propias que caen dentro (con mayúsculas, se suman)
+function elegirRecuadro([x0, y0, x1, y1], sumar) {
+  const dentro = estado.unidades.filter((u) => {
+    const [px, py] = aPantalla(u.pos[0], u.pos[1]);
+    return manda(u) && px >= Math.min(x0, x1) && px <= Math.max(x0, x1) && py >= Math.min(y0, y1) && py <= Math.max(y0, y1);
+  }).map((u) => u.id);
+  if (dentro.length) elegirVarias(sumar ? [...elegidas(), ...dentro] : dentro);
+}
+
 const dedos = new Map();      // id -> {x, y}
-let arrastre = null;          // {x0, y0, movido}
+let arrastre = null;          // {x0, y0, movido, pinza, recuadro, larga, sumar}
+let pulsacion = 0;            // el reloj de «mantener pulsado»
 const centroDedos = () => {
   const p = [...dedos.values()];
   return [(p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)];
@@ -1177,7 +1382,13 @@ const centroDedos = () => {
 lienzo.addEventListener("pointerdown", (e) => {
   lienzo.setPointerCapture(e.pointerId);
   dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  arrastre = { x0: e.clientX, y0: e.clientY, movido: dedos.size > 1, pinza: dedos.size > 1 ? centroDedos() : null };
+  const uno = dedos.size === 1;
+  arrastre = { x0: e.clientX, y0: e.clientY, movido: !uno, pinza: uno ? null : centroDedos(),
+               recuadro: uno && (modoVarias || e.shiftKey), larga: false, sumar: e.shiftKey };
+  recuadro = null;
+  clearTimeout(pulsacion);
+  const a = arrastre;
+  if (uno && D) pulsacion = setTimeout(() => mantenida(a), DB.toque.mantener_ms);
 });
 lienzo.addEventListener("pointermove", (e) => {
   const dedo = dedos.get(e.pointerId);
@@ -1185,6 +1396,9 @@ lienzo.addEventListener("pointermove", (e) => {
   if (dedos.size === 1) {
     if (!arrastre.movido && Math.hypot(e.clientX - arrastre.x0, e.clientY - arrastre.y0) < DB.toque.arrastre_px) return;
     arrastre.movido = true;
+    clearTimeout(pulsacion);
+    if (arrastre.recuadro) { recuadro = [arrastre.x0, arrastre.y0, e.clientX, e.clientY]; return; }
+    if (arrastre.larga) return;                      // mantuvo sobre una tropa: ya está hecho
     camara.x -= (e.clientX - dedo.x) / camara.z;
     camara.y += (e.clientY - dedo.y) / camara.z;
     dedo.x = e.clientX; dedo.y = e.clientY;
@@ -1199,13 +1413,16 @@ lienzo.addEventListener("pointermove", (e) => {
 });
 const soltar = (e) => {
   if (!dedos.delete(e.pointerId) || !arrastre) return;
+  clearTimeout(pulsacion);
   if (dedos.size) {                         // queda un dedo: sigue arrastrando desde donde está
     const [resto] = dedos.values();
     arrastre = { x0: resto.x, y0: resto.y, movido: true, pinza: null };
+    recuadro = null;
     return;
   }
-  if (!arrastre.movido && e.type === "pointerup") tocar(...aMundo(e.clientX, e.clientY));
-  arrastre = null;
+  if (recuadro && e.type === "pointerup") elegirRecuadro(recuadro, arrastre.sumar);
+  else if (!arrastre.movido && !arrastre.larga && e.type === "pointerup") tocar(...aMundo(e.clientX, e.clientY));
+  arrastre = recuadro = null;
 };
 lienzo.addEventListener("pointerup", soltar);
 lienzo.addEventListener("pointercancel", soltar);
@@ -1223,7 +1440,8 @@ addEventListener("keydown", (e) => {
     " ": () => ponerPausa(!pausa),
     v: cambiarVelocidad,
     e: encuadrar,
-    Escape: () => elegir(null),
+    Escape: () => { modoVarias = false; elegir(null); },
+    g: agrupar,
     "+": () => acercar(DB.encuadre.tecla, innerWidth / 2, innerHeight / 2),
     "-": () => acercar(1 / DB.encuadre.tecla, innerWidth / 2, innerHeight / 2),
   };
@@ -1238,6 +1456,8 @@ addEventListener("keydown", (e) => {
 // Para probar desde la consola (o desde un guion): estado, órdenes y medida de velocidad
 window.mando = {
   estado: () => estado, datos: () => D, camara, tocar, elegir, ordenar, aPantalla,
+  // varias tropas y grupos: elegirVarias([uids]), agrupar(), elegirGrupo(gid), aTodas(orden), varias(true|false)
+  elegirVarias, elegirGrupo, agrupar, aTodas, elegidas, varias: ponerVarias, alternar,
   portada: () => P, abrir: (nombre) => mostrarParte(P.misiones.find((m) => m.nombre === nombre)),
   empezar: empezarMision, salir, pilotar: () => mandar("pilotar"), guardar: guardarCampana, leer: leerCampana,
   medir: (pasos = 400, tanda = 2) => mandar("medir", { pasos, tanda }),
