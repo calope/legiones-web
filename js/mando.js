@@ -1,5 +1,6 @@
-// Mando en vivo: dibuja el estado que manda el obrero (Pyodide con la lógica) y le pasa las
-// órdenes del jugador. Todos los colores, tamaños y textos llegan en `D` (YAML de la lógica,
+// Mando en vivo: enseña la campaña y el parte de cada misión, dibuja el estado que manda el
+// obrero (Pyodide con la lógica) y le pasa las órdenes del jugador. La campaña (misiones ganadas y
+// tropas veteranas) se guarda en localStorage como JSON; quien la entiende es la lógica. Todos los colores, tamaños y textos llegan en `D` (YAML de la lógica,
 // de la vista cenital y de config/mando.yaml); aquí no hay cifras de juego.
 "use strict";
 
@@ -28,13 +29,33 @@ let pausa = false, velocidad = 0, finVisto = false;
 let pasoVisto = 0, vez = 0, antesCuadro = 0;
 const medidas = [];           // [ms, paso] para saber los pasos por segundo que salen
 let costePaso = 0;            // ms de Python por paso (media móvil)
+let P = null;                 // la portada: misiones, campaña y textos
+let misionVista = null;       // misión del parte abierto
+let memoria = "";             // la campaña, si el navegador no deja usar localStorage
 
 // ---- utilidades ------------------------------------------------------------------------------
 const mandar = (tipo, cosas = {}) => obrero.postMessage({ tipo, ...cosas });
 const unidad = (uid) => estado && estado.unidades.find((u) => u.id === uid);
 const info = (uid) => D.unidades[uid];
 const colores = (bando) => V.bandos[bando] || V.bandos.otro;
-const viva = (u) => !u.fuera && u.hombres > 0;
+const viva = (u) => !!u && !u.fuera && u.hombres > 0;
+const reloj = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, "0")}`;
+const poner = (texto, datos) => texto.replace(/\{(\w+)\}/g, (_, k) => datos[k]);
+
+// ---- la campaña guardada ---------------------------------------------------------------------
+const CLAVE = "legiones.campana";
+function leerCampana() {
+  try { return localStorage.getItem(CLAVE) || memoria; } catch (error) { return memoria; }
+}
+function guardarCampana(texto) {
+  memoria = texto;
+  try { localStorage.setItem(CLAVE, texto); } catch (error) { /* modo privado o sin permiso: queda en memoria */ }
+}
+function borrarCampana() {
+  memoria = "";
+  try { localStorage.removeItem(CLAVE); } catch (error) { /* nada que borrar */ }
+}
+const pedirPortada = (abrir = null) => mandar("portada", { guardado: leerCampana(), abrir });
 const mia = (uid) => info(uid).bando === D.mando.bando;
 
 // Dos números fijos de -1 a 1 para cada cosa (desorden de un soldado, dónde cae un tiro)
@@ -55,6 +76,13 @@ const recibir = {
     $("carga").classList.add("error");
     $("carga-texto").textContent = m.texto;
   },
+  listo: () => pedirPortada(),
+  portada: (m) => {
+    P = JSON.parse(m.texto);
+    pintarPortada();
+    const abrir = m.abrir && P.misiones.find((x) => x.nombre === m.abrir && x.abierta);
+    if (abrir) mostrarParte(abrir); else pantalla("portada");
+  },
   inicio: (m) => {
     D = JSON.parse(m.texto);
     V = D.vista;
@@ -70,7 +98,8 @@ const recibir = {
     $("fin").hidden = true;
     $("avisos").textContent = "";
     montarTropas();
-    $("carga").hidden = true;
+    $("o-titulo").textContent = D.mision.titulo;
+    pantalla("batalla");
   },
   estado: (m) => {
     const e = JSON.parse(m.texto);
@@ -86,16 +115,13 @@ const recibir = {
       while (medidas.length > 2 && medidas[0][0] < performance.now() - 3000) medidas.shift();
     }
     if (!encuadrada) encuadrar();
-    if (e.fin && !finVisto) {
-      finVisto = true;
-      $("fin-texto").textContent = e.fin;
-      $("fin").hidden = false;
-    }
+    if (e.fin && !finVisto) mostrarFin(e.fin);
     if (elegida !== null && !viva(unidad(elegida))) elegir(null);
     ponerPanel();
+    ponerObjetivos();
   },
   respuesta: (m) => {
-    if (!m.hecho) avisar(`${info(m.unidad).nombre}: ${m.motivo}`, DB.aviso.rechazo);
+    if (!m.hecho && D) avisar(`${info(m.unidad).nombre}: ${m.motivo}`, DB.aviso.rechazo);
   },
   medida: (m) => { window.mando.medida = m; },
 };
@@ -192,7 +218,7 @@ function ajustarLienzo() {
   lienzo.height = Math.round(innerHeight * dpr);
 }
 addEventListener("resize", ajustarLienzo);
-new ResizeObserver(() => { $("avisos").style.top = `${$("barra").offsetHeight + 6}px`; }).observe($("barra"));
+new ResizeObserver(() => { $("bajo-barra").style.top = `${$("barra").offsetHeight + 6}px`; }).observe($("barra"));
 ajustarLienzo();
 
 function encuadrar() {
@@ -208,6 +234,21 @@ function encuadrar() {
   camara.x = (x0 + x1) / 2;
   camara.y = (y0 + y1) / 2 - corrido;
   encuadrada = true;
+}
+
+// Zonas de los objetivos: un círculo a rayas en el suelo (verde cuando el objetivo está cumplido)
+function dibujarZonas() {
+  const zo = DB.zona, z = camara.z;
+  D.mision.zonas.forEach(([x, y, r, k]) => {              // k: el objetivo al que pertenece
+    ctx.strokeStyle = ctx.fillStyle = estado.mision.objetivos[k].hecho ? zo.hecha : zo.color;
+    ctx.lineWidth = zo.grosor_px / z;
+    ctx.globalAlpha = zo.relleno;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * PI); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.setLineDash(zo.raya_px.map((v) => v / z));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
 }
 
 function mirada(u, f, papel) {
@@ -418,6 +459,7 @@ function cuadro(ahora) {
   const ancho = m.nx * m.celda, alto = m.ny * m.celda;
   ctx.drawImage(terreno, m.origen[0], m.origen[1], ancho, alto);
   ctx.drawImage(marcas, m.origen[0], m.origen[1], ancho, alto);
+  dibujarZonas();
   for (const u of estado.unidades) if (viva(u)) dibujarTropa(u, pasos);
   dibujarVuelo();
   dibujarDestellos(ahora);
@@ -429,8 +471,7 @@ requestAnimationFrame(cuadro);
 
 // ---- barra, avisos y panel -------------------------------------------------------------------
 function ponerReloj() {
-  const s = Math.floor(estado.paso / D.pasos_por_segundo);
-  $("reloj").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  $("reloj").textContent = reloj(estado.paso / D.pasos_por_segundo);
   if (medidas.length < 2) return;
   const [t0, p0] = medidas[0], [t1, p1] = medidas[medidas.length - 1];
   const salen = ((p1 - p0) / (t1 - t0)) * 1000;
@@ -501,6 +542,12 @@ function ponerPanel() {
   if (!estado) return;
   for (const b of $("tropas").children) {
     const u = unidad(Number(b.dataset.uid));
+    b.disabled = !u;
+    if (!u) {                                       // refuerzo que aún no ha llegado
+      const falta = info(Number(b.dataset.uid)).llega_s - estado.paso / D.pasos_por_segundo;
+      b.lastChild.textContent = poner(D.textos.llega_en, { reloj: reloj(Math.max(0, falta)) });
+      continue;
+    }
     b.classList.toggle("activo", u.id === elegida);
     b.classList.toggle("caida", !viva(u) || u.rota);
     b.lastChild.textContent = `${u.hombres} · ${u.rota ? D.mando.estados.rota : u.formacion}`;
@@ -520,10 +567,153 @@ function ponerPanel() {
   }
   $("f-nombre").textContent = i.nombre;
   const municion = u.municion >= 0 ? ` · ${V.municion} ${u.municion}` : "";
-  $("f-datos").textContent = `${i.tipo} · ${u.hombres}/${i.n} hombres · ${u.formacion}${municion}`;
+  const grado = i.grado ? ` (${i.grado})` : "";
+  $("f-datos").textContent = `${i.tipo}${grado} · ${u.hombres}/${i.n} hombres · ${u.formacion}${municion}`;
   $("f-estado").textContent = `${textoEstado(u)} · moral ${Math.max(0, u.moral)}/${i.moral}`;
   const hacia = u.maniobra && u.maniobra[0] === "formar" ? u.maniobra[2] : u.formacion;
   for (const b of $("f-formaciones").children) b.classList.toggle("activo", b.value === hacia);
+}
+
+// ---- objetivos y final de la misión ----------------------------------------------------------
+function ponerObjetivos() {
+  const mi = estado.mision, caja = $("o-lista");
+  while (caja.children.length < mi.objetivos.length) {
+    const li = document.createElement("li");
+    li.append(document.createElement("span"), document.createElement("small"));
+    caja.append(li);
+  }
+  while (caja.children.length > mi.objetivos.length) caja.lastChild.remove();
+  mi.objetivos.forEach((o, k) => {
+    const li = caja.children[k];
+    li.className = o.hecho ? "hecho" : o.fallado ? "fallado" : "";
+    li.firstChild.textContent = o.texto;
+    li.lastChild.textContent = o.progreso;
+  });
+  $("o-tiempo").textContent = mi.estado === "en_curso"
+    ? poner(D.textos.queda, { reloj: reloj(Math.max(0, mi.limite_s - estado.paso / D.pasos_por_segundo)) }) : "";
+}
+
+function mostrarFin(fin) {
+  finVisto = true;
+  const t = D.textos, gana = fin.resultado === "victoria";
+  if (fin.cambia) guardarCampana(fin.campana);
+  $("fin").className = fin.resultado;
+  $("fin-titulo").textContent = fin.titulo;
+  $("fin-texto").textContent = fin.texto;
+  $("fin-tropas").replaceChildren(...fin.informe.map((l) => {
+    const tr = document.createElement("tr");
+    tr.className = l.estado;
+    [l.nombre, `${l.hombres}/${l.inicio}`, l.estado_texto, l.grado].forEach((texto) => {
+      tr.append(Object.assign(document.createElement("td"), { textContent: texto }));
+    });
+    return tr;
+  }));
+  const nota = D.mision.libre ? t.nota_libre : !gana ? t.nota_pierde : fin.cambia ? t.nota_gana : t.nota_repite;
+  $("fin-nota").textContent = gana && !fin.siguiente && !D.mision.libre ? `${t.campana_hecha} ${nota}` : nota;
+  $("b-siguiente").hidden = !(gana && fin.siguiente);
+  $("b-siguiente").onclick = () => salir(fin.siguiente);
+  $("b-otra").classList.toggle("principal", !gana);
+  $("fin").hidden = false;
+}
+
+// ---- pantallas: portada (campaña), parte de la misión y batalla ------------------------------
+function pantalla(cual) {
+  $("portada").hidden = cual !== "portada";
+  $("parte").hidden = cual !== "parte";
+  $("carga").hidden = cual !== "carga";
+  $("objetivos").hidden = cual !== "batalla";
+}
+
+function svg(nombre, atributos, texto) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", nombre);
+  Object.entries(atributos).forEach(([k, v]) => e.setAttribute(k, v));
+  if (texto !== undefined) e.textContent = texto;
+  return e;
+}
+
+const estadoMision = (m) => (m.libre ? "libre" : m.hecha ? "hecha" : m.abierta ? "abierta" : "cerrada");
+
+function pintarPortada() {
+  const pm = P.portada, c = pm.colores, alto = 100 * pm.proporcion;
+  const y = (v) => (v * alto) / 100;
+  const mapa = svg("svg", { viewBox: `0 0 100 ${alto}`, role: "img" });
+  mapa.append(svg("rect", { width: 100, height: alto, fill: c.tierra }));
+  const grupo = svg("g", { transform: `scale(1 ${pm.proporcion})` });     // el dibujo va en 100 × 100
+  pm.bosques.forEach(([bx, by, r]) => grupo.append(svg("circle", { cx: bx, cy: by, r, fill: c.bosque, opacity: 0.55 })));
+  pm.rios.forEach((d) => grupo.append(svg("path", { d, fill: "none", stroke: c.rio, "stroke-width": 1.1, "stroke-linecap": "round" })));
+  grupo.append(svg("path", { d: pm.costa, fill: c.mar }));
+  mapa.append(grupo);
+  const campana = P.misiones.filter((m) => !m.libre);
+  mapa.append(svg("polyline", { points: campana.map((m) => `${m.donde[0]},${y(m.donde[1])}`).join(" "), fill: "none",
+    stroke: c.ruta, "stroke-width": 0.5, "stroke-dasharray": "1.6 1.2", opacity: 0.8 }));
+  P.misiones.forEach((m, k) => {
+    const e = estadoMision(m), nodo = svg("g", { class: `nodo ${e}` });
+    const [nx, ny] = [m.donde[0], y(m.donde[1])];
+    nodo.append(svg("circle", { cx: nx, cy: ny, r: pm.nodo, fill: c.tierra, stroke: c[e], "stroke-width": 0.7 }));
+    nodo.append(svg("text", { x: nx, y: ny + pm.letra / 3, "text-anchor": "middle", fill: c[e], "font-size": pm.letra }, m.libre ? "P" : String(k + 1)));
+    const derecha = nx < 60;
+    nodo.append(svg("text", { x: nx + (derecha ? 1 : -1) * (pm.nodo + 1.2), y: ny + pm.letra / 3, fill: c.texto, "font-size": pm.letra,
+      "text-anchor": derecha ? "start" : "end", opacity: m.abierta ? 1 : 0.55 }, m.titulo));
+    if (m.abierta) nodo.addEventListener("click", () => mostrarParte(m));
+    mapa.append(nodo);
+  });
+  $("ruta").replaceChildren(mapa);
+  const t = P.textos;
+  $("portada-nota").textContent = campana.every((m) => m.hecha) ? t.campana_hecha : "";
+  $("lista-misiones").replaceChildren(...P.misiones.map((m, k) => {
+    const e = estadoMision(m), b = boton("", () => mostrarParte(m));
+    b.className = `mision ${e}`;
+    b.disabled = !m.abierta;
+    b.dataset.mision = m.nombre;
+    b.innerHTML = `<span class="numero"></span><span class="cuerpo"><b></b><small></small></span><span class="marca"></span>`;
+    b.children[0].textContent = m.libre ? "P" : String(k + 1);
+    b.children[1].firstChild.textContent = m.titulo;
+    b.children[1].lastChild.textContent = m.lugar;
+    b.children[2].textContent = t.estados_mision[e];
+    return b;
+  }));
+}
+
+function elemento(nombre, texto, hijo) {
+  const e = Object.assign(document.createElement(nombre), { textContent: texto });
+  if (hijo) e.append(hijo);
+  return e;
+}
+
+function mostrarParte(m) {
+  const t = P.textos;
+  misionVista = m;
+  $("p-lugar").textContent = m.lugar;
+  $("p-titulo").textContent = m.titulo;
+  $("p-texto").textContent = m.texto;
+  $("p-objetivos").replaceChildren(...m.objetivos.map((o) => elemento("li", o)));
+  $("p-fuerzas").replaceChildren(...m.fuerzas.map((f) => {
+    const datos = [f.tipo, poner(t.hombres, f), m.libre ? "" : f.grado,
+      f.llega_s ? poner(t.refuerzo, { reloj: reloj(f.llega_s) }) : ""].filter(Boolean).join(" · ");
+    return elemento("li", `${f.nombre} `, elemento("small", datos));
+  }));
+  $("p-notas").textContent = `${poner(t.enemigos, { n: m.enemigos })} ${poner(t.limite, { reloj: reloj(m.limite_s) })}`;
+  pantalla("parte");
+  $("parte").scrollTop = 0;
+}
+
+function empezarMision(nombre) {
+  $("carga-texto").textContent = P.textos.preparando;
+  pantalla("carga");
+  velocidad = -1;
+  if (D) cambiarVelocidad(); else velocidad = 0;
+  ponerPausa(false);
+  pasoVisto = 0;
+  estado = null;
+  mandar("mision", { nombre, guardado: leerCampana() });
+}
+
+// Deja la batalla y vuelve a la portada (o al parte de la misión `abrir`)
+function salir(abrir = null) {
+  mandar("salir");
+  estado = null;
+  $("fin").hidden = true;
+  pedirPortada(abrir);
 }
 
 function ponerPausa(valor) {
@@ -540,11 +730,7 @@ function cambiarVelocidad() {
 }
 
 function reiniciar() {
-  velocidad = -1;
-  cambiarVelocidad();
-  ponerPausa(false);
-  pasoVisto = 0;
-  mandar("reiniciar");
+  empezarMision(D.mision.nombre);
 }
 
 $("b-pausa").onclick = () => ponerPausa(!pausa);
@@ -553,6 +739,11 @@ $("b-encuadrar").onclick = () => estado && encuadrar();
 $("b-reiniciar").onclick = reiniciar;
 $("b-otra").onclick = reiniciar;
 $("b-seguir").onclick = () => { $("fin").hidden = true; };
+$("b-salir").onclick = () => salir();
+$("b-campana").onclick = () => salir();
+$("b-volver").onclick = () => pantalla("portada");
+$("b-batalla").onclick = () => misionVista && empezarMision(misionVista.nombre);
+$("b-nueva").onclick = () => { if (confirm(P.textos.borrar)) { borrarCampana(); pedirPortada(); } };
 $("b-soltar").onclick = () => elegir(null);
 document.addEventListener("visibilitychange", () => D && document.hidden && ponerPausa(true));
 
@@ -572,6 +763,7 @@ function tropaEn(x, y) {
 // Un toque: tropa propia = elegirla · enemiga = atacarla (o tirarle) · suelo = ir
 function tocar(x, y) {
   if (!estado) return;
+  if (elegida !== null && !unidad(elegida)) elegida = null;
   const u = tropaEn(x, y);
   const mando = elegida !== null && mia(elegida);
   if (u && (mia(u.id) || !mando)) return elegir(u.id);
@@ -659,6 +851,8 @@ addEventListener("keydown", (e) => {
 // Para probar desde la consola (o desde un guion): estado, órdenes y medida de velocidad
 window.mando = {
   estado: () => estado, datos: () => D, camara, tocar, elegir, ordenar, aPantalla,
+  portada: () => P, abrir: (nombre) => mostrarParte(P.misiones.find((m) => m.nombre === nombre)),
+  empezar: empezarMision, salir, pilotar: () => mandar("pilotar"), guardar: guardarCampana, leer: leerCampana,
   medir: (pasos = 400, tanda = 2) => mandar("medir", { pasos, tanda }),
   pasos_s: 0, puede: 0, medida: null,
 };

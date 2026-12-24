@@ -15,8 +15,19 @@ button.activo { background: #9e1b1b; border-color: #d8b13a; }
 #reloj { margin-left: auto; font-variant-numeric: tabular-nums; }
 #ritmo { font-variant-numeric: tabular-nums; opacity: 0.75; font-size: 12px; }
 
-#avisos { position: fixed; top: 58px; left: 8px; display: flex; flex-direction: column; gap: 4px;
-  align-items: flex-start; pointer-events: none; max-width: 70vw; }
+#bajo-barra { position: fixed; top: 58px; left: 8px; right: 8px; display: flex; flex-direction: row-reverse;
+  justify-content: space-between; align-items: flex-start; gap: 6px; pointer-events: none; }
+#avisos { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; max-width: 70vw; }
+#objetivos { background: rgba(28, 26, 20, 0.86); border: 1px solid #7d7153; border-radius: 8px; padding: 6px 10px;
+  max-width: 360px; font-size: 13px; }
+#objetivos b { color: #d8b13a; }
+#objetivos ul { list-style: none; margin: 3px 0; padding: 0; }
+#objetivos li { padding-left: 18px; position: relative; }
+#objetivos li::before { content: "○"; position: absolute; left: 0; color: #d8b13a; }
+#objetivos li.hecho::before { content: "✓"; color: #8fd16a; }
+#objetivos li.fallado::before { content: "✗"; color: #ff8a7a; }
+#objetivos li small { display: block; opacity: 0.8; font-variant-numeric: tabular-nums; }
+#o-tiempo { font-size: 12px; opacity: 0.75; font-variant-numeric: tabular-nums; }
 .aviso { padding: 4px 9px; border-radius: 5px; color: #fff; font-size: 13px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
   animation: entra 0.18s ease-out; }
 @keyframes entra { from { opacity: 0; transform: translateX(-8px); } }
@@ -35,9 +46,57 @@ button.activo { background: #9e1b1b; border-color: #d8b13a; }
 #f-estado { opacity: 0.85; font-size: 13px; }
 #ayuda { font-size: 12px; opacity: 0.7; }
 
-#fin { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); padding: 16px 22px; text-align: center;
-  background: rgba(28, 26, 20, 0.94); border: 2px solid #d8b13a; border-radius: 10px; max-width: 90vw; }
-#fin p { font-size: 20px; margin: 0 0 12px; }
+#fin { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 16px 22px; text-align: center;
+  background: rgba(28, 26, 20, 0.95); border: 2px solid #d8b13a; border-radius: 10px; width: min(92vw, 460px);
+  max-height: 86vh; overflow-y: auto; }
+#fin h2 { margin: 0 0 6px; font-size: 26px; letter-spacing: 0.12em; text-transform: uppercase; color: #d8b13a; }
+#fin.derrota { border-color: #9e1b1b; }
+#fin.derrota h2 { color: #e0564a; }
+#fin p { font-size: 15px; margin: 0 0 10px; }
+#fin-tropas { width: 100%; border-collapse: collapse; margin: 0 0 10px; font-size: 13px; text-align: left; }
+#fin-tropas td { padding: 3px 4px; border-top: 1px solid rgba(125, 113, 83, 0.5); }
+#fin-tropas td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#fin-tropas tr.rota td, #fin-tropas tr.caida td { color: #ff8a7a; }
+#fin-nota { font-size: 12px !important; opacity: 0.8; }
+#fin .fila { justify-content: center; flex-wrap: wrap; overflow: visible; }
+button.principal { background: #9e1b1b; border-color: #d8b13a; font-weight: 600; }
+button.principal:hover { background: #b52626; }
+
+/* Portada (campaña) y parte de la misión: pantallas enteras sobre el campo */
+.pantalla { position: fixed; inset: 0; overflow-y: auto; background: #20241a; padding: 14px 12px 24px;
+  -webkit-overflow-scrolling: touch; }
+.pliego { max-width: 760px; margin: 0 auto; }
+.pantalla h1 { margin: 4px 0 0; text-align: center; letter-spacing: 0.2em; text-transform: uppercase; color: #d8b13a; }
+.pantalla h2 { margin: 2px 0 8px; font-size: 24px; color: #d8b13a; }
+.pantalla h3 { margin: 14px 0 4px; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.75; }
+.lema { margin: 0 0 10px; text-align: center; opacity: 0.75; font-size: 13px; letter-spacing: 0.06em; }
+#parte .lema { text-align: left; margin-top: 10px; }
+#ruta svg { display: block; width: 100%; height: auto; border: 1px solid #7d7153; border-radius: 8px; }
+#ruta .nodo { cursor: pointer; }
+#ruta .nodo.cerrada { cursor: default; }
+#ruta text { font: 600 2px -apple-system, "Segoe UI", Roboto, sans-serif; pointer-events: none; }
+#portada-nota { text-align: center; color: #d8b13a; margin: 8px 0 0; }
+#portada-nota:empty { display: none; }
+#lista-misiones { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.mision { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; }
+.mision .numero { flex: none; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center;
+  justify-content: center; font-weight: 700; background: #20241a; border: 2px solid #c2352b; }
+.mision.hecha .numero { border-color: #d8b13a; color: #d8b13a; }
+.mision.cerrada .numero { border-color: #6b6658; }
+.mision.libre .numero { border-color: #7fa3b8; }
+.mision .cuerpo { flex: 1; min-width: 0; }
+.mision .cuerpo b { display: block; }
+.mision .cuerpo small { opacity: 0.75; }
+.mision .marca { flex: none; font-size: 12px; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.06em; }
+.mision.hecha .marca { color: #d8b13a; }
+#p-texto { font-size: 15px; line-height: 1.5; margin: 0; }
+#p-objetivos, #p-fuerzas { margin: 0; padding-left: 20px; }
+#p-objetivos li, #p-fuerzas li { margin: 2px 0; }
+#p-fuerzas small { opacity: 0.75; }
+#p-notas { font-size: 12px; opacity: 0.75; }
+.pie { margin-top: 16px; justify-content: space-between; }
+#portada .pie { justify-content: center; }
+#portada .pie button { font-size: 12px; opacity: 0.8; min-height: 30px; padding: 4px 10px; }
 #carga { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
   background: #20241a; }
 #carga h1 { letter-spacing: 0.2em; text-transform: uppercase; color: #d8b13a; }
@@ -45,7 +104,14 @@ button.activo { background: #9e1b1b; border-color: #d8b13a; }
 [hidden] { display: none !important; }
 
 @media (max-width: 899px) {
-  #tropas, .fila { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #bajo-barra { flex-direction: column; align-items: stretch; }
+  #objetivos { max-width: none; font-size: 12px; padding: 4px 8px; }
+  #objetivos li small { display: inline; margin-left: 6px; }
+  #objetivos b { display: none; }
+  #objetivos ul { margin: 0; }
+  #barra strong { display: none; }
+  #barra button { padding: 7px 8px; }
+  #panel #tropas, #panel .fila { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   #tropas button, .fila button { flex: none; }
   #ayuda { font-size: 11px; }
 }

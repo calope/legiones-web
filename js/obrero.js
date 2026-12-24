@@ -1,9 +1,13 @@
 // Obrero: aquí vive Pyodide con la lógica de Legiones. La página solo dibuja y manda órdenes.
-// Mensajes que recibe: {tipo: "pausa"|"velocidad"|"orden"|"reiniciar"|"medir", ...}
-// Mensajes que manda:  carga (texto de progreso), inicio, estado, respuesta, medida, error.
+// Mensajes que recibe: {tipo: "portada"|"mision"|"salir"|"pausa"|"velocidad"|"orden"|"reiniciar"|
+//                             "pilotar"|"medir", ...}
+// Mensajes que manda:  carga (texto de progreso), listo, portada, inicio, estado, respuesta,
+//                      medida, error.
+// La campaña guardada (JSON) la tiene la página (localStorage) y viaja en `guardado`.
 const RAIZ = "/app";
 let pyodide = null, puente = null, partida = null, datos = null;
 let pausa = false, velocidad = 1, deuda = 0, antes = 0, reloj = null;
+let actual = null;            // {nombre, guardado} de la misión en marcha
 
 const decir = (tipo, cosas = {}, ceder = []) => self.postMessage({ tipo, ...cosas }, ceder);
 
@@ -24,7 +28,7 @@ async function arrancar() {
   pyodide = await loadPyodide({ indexURL: arranque.pyodide });
   decir("carga", { texto: "Cargando " + arranque.paquetes.join(", ") + "…" });
   await pyodide.loadPackage(arranque.paquetes);
-  decir("carga", { texto: "Preparando la batalla…" });
+  decir("carga", { texto: "Preparando la campaña…" });
   for (const [ruta, texto] of ficheros) {
     const destino = `${RAIZ}/${ruta}`;
     pyodide.FS.mkdirTree(destino.slice(0, destino.lastIndexOf("/")));
@@ -32,12 +36,18 @@ async function arrancar() {
   }
   pyodide.runPython(`import sys; sys.path.insert(0, "${RAIZ}")`);
   puente = pyodide.pyimport("puente");
-  empezar();
+  decir("listo");
+}
+
+function salir() {
+  clearTimeout(reloj);
+  if (partida) partida.destroy();
+  partida = null;
 }
 
 function empezar() {
-  if (partida) partida.destroy();
-  partida = puente.Partida();
+  salir();
+  partida = puente.Partida(actual.nombre, actual.guardado);
   const [texto, rgba] = sacar(partida.inicio());
   datos = JSON.parse(texto);
   deuda = 0;
@@ -72,13 +82,19 @@ function latir() {
 const atender = {
   pausa: (m) => { pausa = m.valor; antes = performance.now(); },
   velocidad: (m) => { velocidad = m.valor; },
-  reiniciar: () => empezar(),
+  portada: (m) => decir("portada", { texto: puente.portada(m.guardado || ""), abrir: m.abrir || null }),
+  mision: (m) => { actual = { nombre: m.nombre, guardado: m.guardado || "" }; empezar(); },
+  salir: () => salir(),
+  reiniciar: () => actual && empezar(),
+  pilotar: () => partida && partida.pilotar(),
   orden: (m) => {
+    if (!partida) return;
     const [hecho, motivo] = JSON.parse(partida.ordenar(m.unidad, JSON.stringify(m.orden)));
     decir("respuesta", { unidad: m.unidad, orden: m.orden, hecho, motivo });
     if (pausa) mandarEstado(0);          // en pausa, que el panel vea la orden ya
   },
   medir: (m) => {                         // pasos a toda máquina, para saber cuánto da el equipo
+    if (!partida) return;
     const t0 = performance.now();
     for (let i = 0; i < m.pasos; i += m.tanda) partida.tic(m.tanda).destroy();
     decir("medida", { pasos: m.pasos, pasos_s: (m.pasos / (performance.now() - t0)) * 1000 });
