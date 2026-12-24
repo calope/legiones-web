@@ -66,6 +66,7 @@ function azar(a, b) {
 }
 
 const aPantalla = (x, y) => [innerWidth / 2 + (x - camara.x) * camara.z, innerHeight / 2 - (y - camara.y) * camara.z];
+const oyente = () => ({ x: camara.x, y: camara.y, z: camara.z, ancho: innerWidth, alto: innerHeight });   // para el sonido
 const aMundo = (px, py) => [camara.x + (px - innerWidth / 2) / camara.z, camara.y - (py - innerHeight / 2) / camara.z];
 
 // ---- mensajes del obrero ---------------------------------------------------------------------
@@ -79,6 +80,8 @@ const recibir = {
   listo: () => pedirPortada(),
   portada: (m) => {
     P = JSON.parse(m.texto);
+    Sonido.configurar(P.sonido, oyente);
+    Sonido.musica("portada");
     pintarPortada();
     const abrir = m.abrir && P.misiones.find((x) => x.nombre === m.abrir && x.abierta);
     if (abrir) mostrarParte(abrir); else pantalla("portada");
@@ -99,6 +102,7 @@ const recibir = {
     $("avisos").textContent = "";
     montarTropas();
     $("o-titulo").textContent = D.mision.titulo;
+    Sonido.musica("batalla");
     pantalla("batalla");
   },
   estado: (m) => {
@@ -109,6 +113,7 @@ const recibir = {
     e.bajas.forEach(([x, y]) => marcarCaido(x, y));
     e.chispas.forEach(([x, y, clase]) => chispa(x, y, clase));
     e.avisos.forEach(([uid, texto]) => avisar(`${info(uid).nombre}: ${texto}`, colores(info(uid).bando)[0]));
+    Sonido.estado(e, D);
     if (m.pasos) {
       costePaso += (m.ms / m.pasos - costePaso) * (costePaso ? 0.1 : 1);
       medidas.push([performance.now(), e.paso]);
@@ -121,6 +126,7 @@ const recibir = {
     ponerObjetivos();
   },
   respuesta: (m) => {
+    Sonido.orden(m.hecho);
     if (!m.hecho && D) avisar(`${info(m.unidad).nombre}: ${m.motivo}`, DB.aviso.rechazo);
   },
   medida: (m) => { window.mando.medida = m; },
@@ -595,6 +601,7 @@ function ponerObjetivos() {
 
 function mostrarFin(fin) {
   finVisto = true;
+  Sonido.final(fin.resultado);
   const t = D.textos, gana = fin.resultado === "victoria";
   if (fin.cambia) guardarCampana(fin.campana);
   $("fin").className = fin.resultado;
@@ -622,6 +629,9 @@ function pantalla(cual) {
   $("parte").hidden = cual !== "parte";
   $("carga").hidden = cual !== "carga";
   $("objetivos").hidden = cual !== "batalla";
+  // los mandos del sonido van en la barra durante la batalla y arriba del pliego en las demás pantallas
+  const pliego = document.querySelector(`#${cual} .pliego`);
+  if (pliego) pliego.prepend($("sonido")); else $("barra").insertBefore($("sonido"), $("reloj"));
 }
 
 function svg(nombre, atributos, texto) {
@@ -747,6 +757,20 @@ $("b-nueva").onclick = () => { if (confirm(P.textos.borrar)) { borrarCampana(); 
 $("b-soltar").onclick = () => elegir(null);
 document.addEventListener("visibilitychange", () => D && document.hidden && ponerPausa(true));
 
+// Sonido: sí/no en la barra y, al lado, los volúmenes de música y efectos (se guardan en el navegador)
+$("b-sonido").onclick = () => Sonido.ajustar({ activo: !Sonido.ajustes().activo });
+$("b-volumen").onclick = () => { $("volumen").hidden = !$("volumen").hidden; };
+$("v-musica").oninput = (e) => Sonido.ajustar({ musica: e.target.value / 100 });
+$("v-efectos").oninput = (e) => Sonido.ajustar({ efectos: e.target.value / 100 });
+$("v-efectos").onchange = () => Sonido.orden(true);          // para oír cómo queda
+Sonido.alCambiar((a) => {
+  $("b-sonido").textContent = a.activo ? "Sonido sí" : "Sonido no";
+  $("b-sonido").classList.toggle("activo", !a.activo);
+  $("v-musica").value = a.musica * 100;
+  $("v-efectos").value = a.efectos * 100;
+});
+addEventListener("pointerdown", (e) => { if (!$("sonido").contains(e.target)) $("volumen").hidden = true; }, true);
+
 // ---- ratón, dedos y teclas -------------------------------------------------------------------
 function tropaEn(x, y) {
   const t = DB.toque;
@@ -854,5 +878,5 @@ window.mando = {
   portada: () => P, abrir: (nombre) => mostrarParte(P.misiones.find((m) => m.nombre === nombre)),
   empezar: empezarMision, salir, pilotar: () => mandar("pilotar"), guardar: guardarCampana, leer: leerCampana,
   medir: (pasos = 400, tanda = 2) => mandar("medir", { pasos, tanda }),
-  pasos_s: 0, puede: 0, medida: null,
+  pasos_s: 0, puede: 0, medida: null, sonido: Sonido,
 };
