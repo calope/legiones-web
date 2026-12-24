@@ -7,10 +7,11 @@ export function crearBanco(M, apuntar) {
   let empezado = false, descifrador = null;
 
   // Los formatos que este navegador dice saber, por orden de preferencia (ogg/Opus; mp3 de reserva)
-  function formatos() {
-    const prueba = document.createElement("audio");
-    const sabe = M.formatos.filter((f) => prueba.canPlayType(f.tipo));
-    return sabe.length ? sabe : M.formatos;
+  // `solo`: las extensiones en que existe ese fichero (todas, si no se dice)
+  function formatos(solo = null) {
+    const prueba = document.createElement("audio"), hay = M.formatos.filter((f) => !solo || solo.includes(f.ext));
+    const sabe = hay.filter((f) => prueba.canPlayType(f.tipo));
+    return sabe.length ? sabe : hay;
   }
 
   function descifrar(datos) {
@@ -41,9 +42,7 @@ export function crearBanco(M, apuntar) {
   async function precargar() {
     if (empezado || !M.activas) return;
     empezado = true;
-    const musica = new Set(Object.values(M.musica.piezas));      // la música no se descifra: va por <audio>
-    const cola = Object.entries(M.efectos).filter(([efecto]) => !musica.has(efecto))
-      .flatMap(([efecto, e]) => e.variantes.map(([fichero]) => [efecto, fichero]));
+    const cola = Object.entries(M.efectos).flatMap(([efecto, e]) => e.variantes.map(([fichero]) => [efecto, fichero]));
     const exts = formatos();
     cuenta.total = cola.length;
     const obrero = async () => {
@@ -69,6 +68,7 @@ export function crearBanco(M, apuntar) {
     },
     hay: (efecto) => Boolean(listas[efecto] && listas[efecto].length),
     cuenta: () => ({ ...cuenta }),
-    ruta: (fichero) => formatos().map((f) => `${M.base}/${fichero}.${f.ext}`),
+    rutas: (fichero, solo) => formatos(solo).map((f) => `${M.base}/${fichero}.${f.ext}`),
+    traer: (fichero, solo) => traer(fichero, formatos(solo)),
   };
 }

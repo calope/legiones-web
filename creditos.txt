@@ -15,11 +15,6 @@ copyc4t — «Archers shooting». CC BY 3.0 (https://creativecommons.org/license
     Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
     Nota: El autor pide citarlo como «copyc4t (Paolo D'Emilio), from OpenGameArt».
 
-Damiano Baldoni (subido por lukems-br) — «Celtic Warrior by Damiano Baldoni». CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). https://opengameart.org/content/celtic-warrior-by-damiano-baldoni
-    Ficheros: musica/musica_batalla_03
-    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; estéreo; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
-    Nota: Del álbum «Lost Dinasty» (Free Music Archive); subido a OpenGameArt con permiso del autor.
-
 JavierSerrat — «epic crowd screaming.wav». CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). https://freesound.org/people/JavierSerrat/sounds/435530/
     Ficheros: voces/carga_galos_02
     Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
@@ -31,6 +26,11 @@ kurt — «Stream Sounds». CC BY 3.0 (https://creativecommons.org/licenses/by/3
 Michel Baradari (subido por qubodup) — «11 male human pain/death sounds». CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). https://opengameart.org/content/11-male-human-paindeath-sounds
     Ficheros: muertes/grito_muerte_01, muertes/grito_muerte_02, muertes/grito_muerte_03, muertes/herida_01, muertes/herida_02, muertes/herida_03, muertes/herida_04
     Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+PlayOnLoop — «Battle March - Epic Orchestral Music Loop». CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). https://opengameart.org/content/battle-march-epic-orchestral-music-loop
+    Ficheros: musica/musica_batalla_01
+    Cambios: bucle del autor, sin recortar; estéreo; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+    Nota: El autor pide un enlace de crédito a Playonloop.com.
 
 spuispuin — «Won! (Orchestral winning jingle)». CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). https://opengameart.org/content/won-orchestral-winning-jingle
     Ficheros: interfaz/victoria_01
@@ -248,10 +248,6 @@ shadoWisp — «horse neigh shortened.wav». CC0 1.0 (https://creativecommons.or
 Sonicsheep — «shofar blast medium length two tone.m4a». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/Sonicsheep/sounds/479310/
     Ficheros: instrumentos/cuerno_animal_03
     Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
-
-Sorth — «Gladiator's Lament - Epic Tragic Music». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/gladiators-lament-epic-tragic-music
-    Ficheros: musica/musica_portada_02
-    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; estéreo; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
 
 Spring Spring — «Various Sound Effects». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/various-sound-effects-0
     Ficheros: proyectiles/piedra_impacto_01, proyectiles/piedra_impacto_02, proyectiles/pilum_04, proyectiles/pilum_impacto_01
