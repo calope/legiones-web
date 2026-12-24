@@ -17,7 +17,8 @@ let D = null;                 // lo que no cambia: fichas, formaciones, mapa, co
 let V = null, DB = null;      // atajos: D.vista y D.dibujo
 let estado = null;            // último estado recibido
 let vuelo = new Float32Array(0);
-let terreno = null, marcas = null, ctxMarcas = null;
+let terreno = null, marcas = null, ctxMarcas = null;   // terreno: lo que devuelve Terreno.pintar (js/terreno.js)
+let fichaMision = 0;          // cambia con cada misión: el terreno que tarda en pintarse no pisa al de la siguiente
 const figuras = new Map();    // uid·4096 + soldado -> {x, y, mx, my, papel, fila, vez}
 const radios = new Map();     // uid -> radio de la tropa (m)
 let destellos = [];           // {x, y, color, hasta}
@@ -29,6 +30,7 @@ let pausa = false, velocidad = 0, finVisto = false;
 let pasoVisto = 0, vez = 0, antesCuadro = 0;
 const medidas = [];           // [ms, paso] para saber los pasos por segundo que salen
 let costePaso = 0;            // ms de Python por paso (media móvil)
+let costeCuadro = 0;          // ms que cuesta dibujar un cuadro (media móvil)
 let P = null;                 // la portada: misiones, campaña y textos
 let misionVista = null;       // misión del parte abierto
 let memoria = "";             // la campaña, si el navegador no deja usar localStorage
@@ -66,6 +68,8 @@ function azar(a, b) {
 }
 
 const aPantalla = (x, y) => [innerWidth / 2 + (x - camara.x) * camara.z, innerHeight / 2 - (y - camara.y) * camara.z];
+// Las muestras grabadas: se piden sin esperar; si no llegan, suena el sintetizado de siempre
+fetch("muestras.json").then((r) => (r.ok ? r.json() : null)).then((m) => { Altavoz.muestras(m); ponerCreditos(); }).catch(() => {});
 const oyente = () => ({ x: camara.x, y: camara.y, z: camara.z, ancho: innerWidth, alto: innerHeight });   // para el sonido
 const aMundo = (px, py) => [camara.x + (px - innerWidth / 2) / camara.z, camara.y - (py - innerHeight / 2) / camara.z];
 
@@ -80,8 +84,9 @@ const recibir = {
   listo: () => pedirPortada(),
   portada: (m) => {
     P = JSON.parse(m.texto);
-    Sonido.configurar(P.sonido, oyente);
-    Sonido.musica("portada");
+    Altavoz.configurar(P.sonido, oyente);
+    Altavoz.portada();
+    Terreno.cargar(P.terreno);                    // el arte del terreno se baja mientras se mira la portada
     pintarPortada();
     const abrir = m.abrir && P.misiones.find((x) => x.nombre === m.abrir && x.abierta);
     if (abrir) mostrarParte(abrir); else pantalla("portada");
@@ -90,7 +95,7 @@ const recibir = {
     D = JSON.parse(m.texto);
     V = D.vista;
     DB = D.dibujo;
-    pintarTerreno(new Uint8ClampedArray(m.rgba));
+    terreno = null;
     figuras.clear();
     radios.clear();
     destellos = [];
@@ -102,8 +107,13 @@ const recibir = {
     $("avisos").textContent = "";
     montarTropas();
     $("o-titulo").textContent = D.mision.titulo;
-    Sonido.musica("batalla");
-    pantalla("batalla");
+    Altavoz.inicio(D, new Uint8Array(m.terreno || 0));
+    const ficha = ++fichaMision, datos = D;
+    Terreno.cargar(DB.terreno).then(() => {       // la batalla se enseña con el terreno ya pintado
+      if (ficha !== fichaMision || datos !== D) return;
+      pintarTerreno(new Uint8Array(m.terreno), new Float32Array(m.altura));
+      pantalla("batalla");
+    });
   },
   estado: (m) => {
     const e = JSON.parse(m.texto);
@@ -113,7 +123,7 @@ const recibir = {
     e.bajas.forEach(([x, y]) => marcarCaido(x, y));
     e.chispas.forEach(([x, y, clase]) => chispa(x, y, clase));
     e.avisos.forEach(([uid, texto]) => avisar(`${info(uid).nombre}: ${texto}`, colores(info(uid).bando)[0]));
-    Sonido.estado(e, D);
+    Altavoz.estado(e, D);
     if (m.pasos) {
       costePaso += (m.ms / m.pasos - costePaso) * (costePaso ? 0.1 : 1);
       medidas.push([performance.now(), e.paso]);
@@ -126,7 +136,7 @@ const recibir = {
     ponerObjetivos();
   },
   respuesta: (m) => {
-    Sonido.orden(m.hecho);
+    Altavoz.orden(m.hecho);
     if (!m.hecho && D) avisar(`${info(m.unidad).nombre}: ${m.motivo}`, DB.aviso.rechazo);
   },
   medida: (m) => { window.mando.medida = m; },
@@ -163,31 +173,16 @@ function tomarSoldados(e, tabla) {
 }
 
 // ---- terreno (se pinta una vez) --------------------------------------------------------------
-function pintarTerreno(rgba) {
-  const m = D.mapa, k = DB.px_por_celda, vm = V.mapa;
-  const celdas = document.createElement("canvas");
-  celdas.width = m.nx; celdas.height = m.ny;
-  celdas.getContext("2d").putImageData(new ImageData(rgba, m.nx, m.ny), 0, 0);
-  terreno = document.createElement("canvas");
-  terreno.width = m.nx * k; terreno.height = m.ny * k;
-  const c = terreno.getContext("2d");
-  c.drawImage(celdas, 0, 0, terreno.width, terreno.height);
-  // de aquí en adelante, en metros (la fila 0 es el sur: al dibujarlo con la y hacia arriba queda bien)
-  const escala = k / m.celda;
-  c.setTransform(escala, 0, 0, escala, -m.origen[0] * escala, -m.origen[1] * escala);
-  c.fillStyle = vm.arbol.color; c.strokeStyle = vm.arbol.borde; c.lineWidth = 1 / escala;
-  for (let i = 0; i < m.arboles.length; i += 2) {
-    c.beginPath();
-    c.arc(m.arboles[i], m.arboles[i + 1], DB.arboles.radio, 0, 2 * PI);
-    c.fill(); c.stroke();
-  }
-  c.fillStyle = vm.piedra.color;
-  const lado = DB.piedra_lado;
-  for (let i = 0; i < m.piedras.length; i += 2) c.fillRect(m.piedras[i] - lado / 2, m.piedras[i + 1] - lado / 2, lado, lado);
+function pintarTerreno(celdas, alturas) {
+  const m = D.mapa;
+  terreno = Terreno.pintar(D, celdas, alturas);
+  window.mando.pintado = terreno.ms;
+  // las marcas (caídos, tiros cortos) van en otro lienzo igual, en metros con la y hacia arriba
+  const k = terreno.K;
   marcas = document.createElement("canvas");
-  marcas.width = terreno.width; marcas.height = terreno.height;
+  marcas.width = terreno.W; marcas.height = terreno.H;
   ctxMarcas = marcas.getContext("2d");
-  ctxMarcas.setTransform(escala, 0, 0, escala, -m.origen[0] * escala, -m.origen[1] * escala);
+  ctxMarcas.setTransform(k, 0, 0, -k, -m.origen[0] * k, terreno.H + m.origen[1] * k);
   ctxMarcas.lineCap = "round";
 }
 
@@ -320,7 +315,16 @@ function dibujarTropa(u, pasos) {
       escudos.lineTo(ox + rx * ancho, oy + ry * ancho);
     }
   }
-  const fino = DB.borde_px / z;
+  const fino = DB.borde_px / z, so = DB.sombra_tropa;
+  if (z >= so.desde) {                               // una sombra corta bajo cada figura, para que destaque del suelo
+    ctx.translate(so.lejos_m[0], so.lejos_m[1]);
+    ctx.globalAlpha = so.alfa; ctx.fillStyle = ctx.strokeStyle = so.color;
+    ctx.fill(cuerpos); ctx.fill(techos);
+    ctx.lineCap = "round"; ctx.lineWidth = DB.caballo_grosor; ctx.stroke(caballos);
+    ctx.lineWidth = Math.max(DB.escudo_grosor, DB.min_px.escudo / z); ctx.stroke(escudos);
+    ctx.globalAlpha = 1;
+    ctx.translate(-so.lejos_m[0], -so.lejos_m[1]);
+  }
   ctx.lineCap = "round";
   ctx.strokeStyle = V.caballo; ctx.lineWidth = DB.caballo_grosor; ctx.stroke(caballos);
   ctx.fillStyle = tirador ? cEscudo : cCuerpo; ctx.fill(cuerpos);
@@ -450,7 +454,8 @@ function dibujarRotulos(dpr) {
 
 function cuadro(ahora) {
   requestAnimationFrame(cuadro);
-  if (!D || !estado || ahora - antesCuadro < 1000 / DB.fps - 2) return;
+  if (!D || !estado || !terreno || ahora - antesCuadro < 1000 / DB.fps - 2) return;
+  const t0 = performance.now();
   const dt = Math.min(0.25, (ahora - antesCuadro) / 1000);
   antesCuadro = ahora;
   // los pasos que «ve» el dibujo corren detrás del último estado, sin saltos
@@ -461,10 +466,16 @@ function cuadro(ahora) {
   ctx.fillStyle = DB.fondo;
   ctx.fillRect(0, 0, lienzo.width, lienzo.height);
   // mundo: metros, con la y hacia arriba
-  ctx.setTransform(z * dpr, 0, 0, -z * dpr, (innerWidth / 2 - camara.x * z) * dpr, (innerHeight / 2 + camara.y * z) * dpr);
-  const ancho = m.nx * m.celda, alto = m.ny * m.celda;
-  ctx.drawImage(terreno, m.origen[0], m.origen[1], ancho, alto);
-  ctx.drawImage(marcas, m.origen[0], m.origen[1], ancho, alto);
+  const mundo = () => ctx.setTransform(z * dpr, 0, 0, -z * dpr, (innerWidth / 2 - camara.x * z) * dpr, (innerHeight / 2 + camara.y * z) * dpr);
+  // el terreno y las marcas están pintados con el norte arriba: van en píxeles, sin voltear
+  const k = (z * dpr) / terreno.K, alto = m.ny * m.celda;
+  const px0 = (innerWidth / 2 + (m.origen[0] - camara.x) * z) * dpr, py0 = (innerHeight / 2 - (m.origen[1] + alto - camara.y) * z) * dpr;
+  ctx.setTransform(k, 0, 0, k, px0, py0);
+  ctx.drawImage(terreno.lienzo, 0, 0);
+  Terreno.dibujarDetalle(ctx, terreno, DB.terreno, k, px0, py0);     // de cerca: grano y láminas a su resolución
+  ctx.setTransform(k, 0, 0, k, px0, py0);
+  ctx.drawImage(marcas, 0, 0);
+  mundo();
   dibujarZonas();
   for (const u of estado.unidades) if (viva(u)) dibujarTropa(u, pasos);
   dibujarVuelo();
@@ -472,6 +483,9 @@ function cuadro(ahora) {
   dibujarEleccion();
   dibujarRotulos(dpr);
   ponerReloj();
+  costeCuadro += (performance.now() - t0 - costeCuadro) * (costeCuadro ? 0.1 : 1);
+  window.mando.cuadro_ms = costeCuadro;
+  window.mando.cuadros += 1;
 }
 requestAnimationFrame(cuadro);
 
@@ -601,7 +615,7 @@ function ponerObjetivos() {
 
 function mostrarFin(fin) {
   finVisto = true;
-  Sonido.final(fin.resultado);
+  Altavoz.final(fin.resultado);
   const t = D.textos, gana = fin.resultado === "victoria";
   if (fin.cambia) guardarCampana(fin.campana);
   $("fin").className = fin.resultado;
@@ -718,8 +732,36 @@ function empezarMision(nombre) {
   mandar("mision", { nombre, guardado: leerCampana() });
 }
 
+// Créditos de las grabaciones (creditos.txt, que escribe empaquetar_sonidos.py): se leen al abrir por primera vez
+let creditosLeidos = false;
+function ponerCreditos() {                  // el botón sale solo si muestras.json ha llegado (de ahí vienen sus textos)
+  const t = Altavoz.textos();
+  if (!t) return;
+  $("b-creditos").textContent = t.boton;
+  $("b-cerrar-creditos").textContent = t.cerrar;
+  $("b-creditos").hidden = false;
+}
+function cerrarCreditos() { $("creditos").hidden = true; }
+async function abrirCreditos() {
+  const t = Altavoz.textos();
+  $("creditos").hidden = false;
+  $("creditos").scrollTop = 0;
+  if (creditosLeidos) return;
+  $("creditos-texto").textContent = t.cargando;
+  try {
+    const r = await fetch(t.fichero);
+    if (!r.ok) throw new Error(String(r.status));
+    $("creditos-texto").textContent = await r.text();
+    creditosLeidos = true;
+  } catch (error) {
+    $("creditos-texto").textContent = t.fallo;
+  }
+}
+
 // Deja la batalla y vuelve a la portada (o al parte de la misión `abrir`)
 function salir(abrir = null) {
+  Altavoz.salir();
+  fichaMision += 1;
   mandar("salir");
   estado = null;
   $("fin").hidden = true;
@@ -728,6 +770,7 @@ function salir(abrir = null) {
 
 function ponerPausa(valor) {
   pausa = valor;
+  Altavoz.pausa(valor);
   mandar("pausa", { valor });
   $("b-pausa").textContent = pausa ? "Seguir" : "Pausa";
   $("b-pausa").classList.toggle("activo", pausa);
@@ -751,6 +794,9 @@ $("b-otra").onclick = reiniciar;
 $("b-seguir").onclick = () => { $("fin").hidden = true; };
 $("b-salir").onclick = () => salir();
 $("b-campana").onclick = () => salir();
+$("b-creditos").onclick = abrirCreditos;
+$("b-cerrar-creditos").onclick = cerrarCreditos;
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("creditos").hidden) cerrarCreditos(); });
 $("b-volver").onclick = () => pantalla("portada");
 $("b-batalla").onclick = () => misionVista && empezarMision(misionVista.nombre);
 $("b-nueva").onclick = () => { if (confirm(P.textos.borrar)) { borrarCampana(); pedirPortada(); } };
@@ -762,12 +808,13 @@ $("b-sonido").onclick = () => Sonido.ajustar({ activo: !Sonido.ajustes().activo 
 $("b-volumen").onclick = () => { $("volumen").hidden = !$("volumen").hidden; };
 $("v-musica").oninput = (e) => Sonido.ajustar({ musica: e.target.value / 100 });
 $("v-efectos").oninput = (e) => Sonido.ajustar({ efectos: e.target.value / 100 });
-$("v-efectos").onchange = () => Sonido.orden(true);          // para oír cómo queda
+$("v-efectos").onchange = () => Altavoz.orden(true);          // para oír cómo queda
 Sonido.alCambiar((a) => {
   $("b-sonido").textContent = a.activo ? "Sonido sí" : "Sonido no";
   $("b-sonido").classList.toggle("activo", !a.activo);
   $("v-musica").value = a.musica * 100;
   $("v-efectos").value = a.efectos * 100;
+  Altavoz.intentar();
 });
 addEventListener("pointerdown", (e) => { if (!$("sonido").contains(e.target)) $("volumen").hidden = true; }, true);
 
@@ -878,5 +925,5 @@ window.mando = {
   portada: () => P, abrir: (nombre) => mostrarParte(P.misiones.find((m) => m.nombre === nombre)),
   empezar: empezarMision, salir, pilotar: () => mandar("pilotar"), guardar: guardarCampana, leer: leerCampana,
   medir: (pasos = 400, tanda = 2) => mandar("medir", { pasos, tanda }),
-  pasos_s: 0, puede: 0, medida: null, sonido: Sonido,
+  pasos_s: 0, puede: 0, medida: null, cuadro_ms: 0, cuadros: 0, pintado: null, sonido: Sonido, altavoz: Altavoz,
 };

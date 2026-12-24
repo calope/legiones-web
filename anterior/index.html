@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Legiones: la guerra de las Galias</title>
+<meta name="claude:search" content="Legiones, batalla táctica de romanos contra galos vista desde arriba, al estilo de Praetorians. Campaña de cinco misiones (el vado, la emboscada en el bosque, la colina de la aldea, el campamento y la batalla final) con objetivos y tropas veteranas que pasan de una a otra. El jugador elige sus cohortes y arqueros, las mueve tocando el mapa, les cambia la formación y las manda atacar mientras la simulación corre en tiempo real dentro del navegador con Python (Pyodide).">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="campo"></canvas>
+
+<header id="barra">
+  <strong>Legiones</strong>
+  <button id="b-pausa" title="Espacio">Pausa</button>
+  <button id="b-velocidad" title="V">×1</button>
+  <button id="b-encuadrar" title="E">Encuadrar</button>
+  <button id="b-reiniciar">Reiniciar</button>
+  <button id="b-salir">Campaña</button>
+  <span id="sonido">
+    <button id="b-sonido" title="Sonido sí o no">Sonido</button>
+    <button id="b-volumen" title="Volumen de la música y de los efectos">Vol.</button>
+    <span id="volumen" hidden>
+      <label>Música <input id="v-musica" type="range" min="0" max="100" step="5"></label>
+      <label>Efectos <input id="v-efectos" type="range" min="0" max="100" step="5"></label>
+    </span>
+  </span>
+  <span id="reloj"></span>
+  <span id="ritmo" title="Pasos de simulación por segundo: los que salen y los que el equipo podría dar"></span>
+</header>
+
+<div id="bajo-barra">
+  <aside id="objetivos" hidden>
+    <b id="o-titulo"></b>
+    <ul id="o-lista"></ul>
+    <span id="o-tiempo"></span>
+  </aside>
+  <div id="avisos"></div>
+</div>
+
+<section id="panel">
+  <div id="tropas"></div>
+  <div id="ficha" hidden>
+    <div id="ficha-titulo">
+      <b id="f-nombre"></b>
+      <span id="f-datos"></span>
+      <button id="b-soltar" title="Esc">Soltar</button>
+    </div>
+    <div id="f-estado"></div>
+    <div id="f-formaciones" class="fila"></div>
+    <div id="f-ordenes" class="fila"></div>
+  </div>
+  <div id="ayuda">Toca una tropa tuya para elegirla. Luego toca el suelo para marchar o una tropa enemiga para atacarla.
+    Arrastra para mover el mapa; rueda o pellizco para acercar.</div>
+</section>
+
+<div id="fin" hidden>
+  <h2 id="fin-titulo"></h2>
+  <p id="fin-texto"></p>
+  <table id="fin-tropas"></table>
+  <p id="fin-nota"></p>
+  <div class="fila">
+    <button id="b-siguiente" class="principal">Siguiente misión</button>
+    <button id="b-otra">Repetir</button>
+    <button id="b-campana">Campaña</button>
+    <button id="b-seguir">Seguir mirando</button>
+  </div>
+</div>
+
+<section id="portada" class="pantalla" hidden>
+  <div class="pliego">
+    <h1>Legiones</h1>
+    <p class="lema">La guerra de las Galias · campaña</p>
+    <div id="ruta"></div>
+    <p id="portada-nota"></p>
+    <div id="lista-misiones"></div>
+    <div class="fila pie"><button id="b-nueva">Empezar la campaña de nuevo</button></div>
+  </div>
+</section>
+
+<section id="parte" class="pantalla" hidden>
+  <div class="pliego">
+    <p id="p-lugar" class="lema"></p>
+    <h2 id="p-titulo"></h2>
+    <p id="p-texto"></p>
+    <h3>Objetivos</h3>
+    <ul id="p-objetivos"></ul>
+    <h3>Tus tropas</h3>
+    <ul id="p-fuerzas"></ul>
+    <p id="p-notas"></p>
+    <div class="fila pie">
+      <button id="b-volver">Volver</button>
+      <button id="b-batalla" class="principal">A la batalla</button>
+    </div>
+  </div>
+</section>
+
+<div id="carga"><div><h1>Legiones</h1><p id="carga-texto">Arrancando…</p></div></div>
+
+<script src="js/sonido.js"></script>
+<script src="js/mando.js"></script>
+</body>
+</html>

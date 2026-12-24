@@ -48,10 +48,10 @@ function salir() {
 function empezar() {
   salir();
   partida = puente.Partida(actual.nombre, actual.guardado);
-  const [texto, rgba] = sacar(partida.inicio());
+  const [texto, terreno, altura] = sacar(partida.inicio());
   datos = JSON.parse(texto);
   deuda = 0;
-  decir("inicio", { texto, rgba }, [rgba]);
+  decir("inicio", { texto, terreno, altura }, [terreno, altura]);
   mandarEstado(0);
   antes = performance.now();
   clearTimeout(reloj);

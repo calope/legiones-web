@@ -74,7 +74,7 @@
     <div id="ruta"></div>
     <p id="portada-nota"></p>
     <div id="lista-misiones"></div>
-    <div class="fila pie"><button id="b-nueva">Empezar la campaña de nuevo</button></div>
+    <div class="fila pie"><button id="b-nueva">Empezar la campaña de nuevo</button><button id="b-creditos" hidden></button></div>
   </div>
 </section>
 
@@ -95,9 +95,21 @@
   </div>
 </section>
 
+<section id="creditos" hidden>
+  <div class="pliego">
+    <div class="fila pie"><button id="b-cerrar-creditos"></button></div>
+    <pre id="creditos-texto"></pre>
+  </div>
+</section>
+
 <div id="carga"><div><h1>Legiones</h1><p id="carga-texto">Arrancando…</p></div></div>
 
 <script src="js/sonido.js"></script>
+<script src="js/audio/banco.js"></script>
+<script src="js/audio/bucles.js"></script>
+<script src="js/audio/musica.js"></script>
+<script src="js/altavoz.js"></script>
+<script src="js/terreno.js"></script>
 <script src="js/mando.js"></script>
 </body>
 </html>

@@ -1,0 +1,293 @@
+CRÉDITOS
+
+Legiones usa grabaciones de terceros con licencia libre (CC0, CC BY y OGA-BY). Todas se han adaptado para el juego: recortadas, normalizadas, a veces mezcladas a mono, y convertidas a Ogg/Opus y MP3. La música sintetizada y los efectos de respaldo son propios.
+
+
+OBRAS QUE EXIGEN CITAR AL AUTOR (CC BY, OGA-BY)
+
+AntumDeluge — «Horse Gallop Loop». CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). https://opengameart.org/content/horse-gallop-loop
+    Ficheros: caballos/galope_01, caballos/galope_02
+    Cambios: bucle del autor, sin recortar; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+    Nota: Grabación original de Alan McKinney (alanmcki) en Freesound (https://freesound.org/s/403026/ y https://freesound.org/s/403025/); bucle preparado por AntumDeluge.
+
+copyc4t — «Archers shooting». CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). https://opengameart.org/content/archers-shooting
+    Ficheros: proyectiles/salva_flechas_03
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+    Nota: El autor pide citarlo como «copyc4t (Paolo D'Emilio), from OpenGameArt».
+
+JavierSerrat — «epic crowd screaming.wav». CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). https://freesound.org/people/JavierSerrat/sounds/435530/
+    Ficheros: voces/carga_galos_02
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+kurt — «Stream Sounds». CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). https://opengameart.org/content/stream-sounds
+    Ficheros: ambiente/ambiente_rio_01
+    Cambios: recortado; convertido en bucle con fundido cruzado de 2.0 s; estéreo; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Michel Baradari (subido por qubodup) — «11 male human pain/death sounds». CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). https://opengameart.org/content/11-male-human-paindeath-sounds
+    Ficheros: muertes/grito_muerte_01, muertes/grito_muerte_02, muertes/grito_muerte_03, muertes/herida_01, muertes/herida_02, muertes/herida_03, muertes/herida_04
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+PlayOnLoop — «Battle March - Epic Orchestral Music Loop». CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). https://opengameart.org/content/battle-march-epic-orchestral-music-loop
+    Ficheros: musica/musica_batalla_01
+    Cambios: bucle del autor, sin recortar; estéreo; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+    Nota: El autor pide un enlace de crédito a Playonloop.com.
+
+spuispuin — «Won! (Orchestral winning jingle)». CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). https://opengameart.org/content/won-orchestral-winning-jingle
+    Ficheros: interfaz/victoria_01
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; estéreo; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+TeraMangala — «10 Shamanic & Tribal Ritual Drum Hits (100% Acoustic One-Shots WAV)». CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). https://opengameart.org/content/10-shamanic-tribal-ritual-drum-hits-100-acoustic-one-shots-wav
+    Ficheros: instrumentos/tambor_01, instrumentos/tambor_02, instrumentos/tambor_03, instrumentos/tambor_04, instrumentos/tambor_05, instrumentos/tambor_06, interfaz/derrota_01
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+    Nota: Atribución pedida: «Audio by Tera Mangala (Didier Poglio) — https://store.teramangala.com».
+
+will_leamon — «Fleshy Fight Sounds». OGA-BY 3.0 (https://static.opengameart.org/OGA-BY-3.0.txt). https://opengameart.org/content/fleshy-fight-sounds
+    Ficheros: combate/estocada_03, combate/estocada_04, proyectiles/flecha_impacto_carne_01, proyectiles/flecha_impacto_carne_02, proyectiles/flecha_impacto_carne_03
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+    Nota: OGA-BY 3.0 = CC BY 3.0 sin la cláusula anti-DRM.
+
+
+OBRAS EN DOMINIO PÚBLICO (CC0), CITADAS POR CORTESÍA
+
+adharca — «war horn.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/adharca/sounds/539956/
+    Ficheros: instrumentos/cuerno_01
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+artisticdude — «RPG Sound Pack». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/rpg-sound-pack
+    Ficheros: combate/desenvainar_03, combate/desenvainar_04, marcha/cota_01, marcha/cota_02, marcha/cota_03
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+artisticdude<br>artisticdude<br>artisticdude<br>saturdaysoundguy — «Swishes Sound Pack». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/swishes-sound-pack
+    Ficheros: proyectiles/honda_01, proyectiles/honda_02
+    Cambios: montaje de 4 muestras superpuestas con retardos; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Artmasterrich — «Male_Death_04». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/Artmasterrich/sounds/345456/
+    Ficheros: muertes/grito_muerte_09
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Bashar3A — «Mild Wind Background Noise». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/mild-wind-background-noise
+    Ficheros: ambiente/ambiente_viento_01
+    Cambios: recortado; convertido en bucle con fundido cruzado de 2.0 s; estéreo; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Ben Jaszczak & Brian Nelson (subido por MedicineStorm) — «Medieval sound effects - Weapon impacts». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/medieval-sound-effects-weapon-impacts
+    Ficheros: combate/choque_metal_07, combate/choque_metal_08, combate/choque_metal_09, combate/choque_metal_10, combate/choque_metal_11, combate/lanza_espada_01, combate/lanza_espada_02, combate/choque_golpe_01, combate/choque_golpe_02, combate/choque_golpe_03, combate/choque_golpe_04, combate/choque_golpe_05, combate/choque_golpe_06, proyectiles/pilum_impacto_02, proyectiles/pilum_impacto_03
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3; limitador
+
+Ben Jaszczak & Brian Nelson (subido por MedicineStorm) — «Medieval sound effects - Weapon Textures». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/medieval-sound-effects-weapon-textures
+    Ficheros: combate/desenvainar_01, combate/desenvainar_02, proyectiles/pilum_01, proyectiles/pilum_02, proyectiles/pilum_03
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Bird_man — «Sword Clash.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/Bird_man/sounds/275159/
+    Ficheros: combate/choque_metal_13
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+cabled_mess — «Frame drum_oneshot_RAW_13.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/cabled_mess/sounds/345636/
+    Ficheros: instrumentos/tambor_07
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Cethiel — «Laments of the War». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/laments-of-the-war
+    Ficheros: musica/musica_portada_01
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; estéreo; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+craigsmith — «S11-14 Group of men yelling with sword fight clicking.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/craigsmith/sounds/675091/
+    Ficheros: combate/melee_ambiente_01
+    Cambios: recortado; convertido en bucle con fundido cruzado de 1.5 s; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+craigsmith — «S23-22 Arrows fly & hit; indoors.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/craigsmith/sounds/675820/
+    Ficheros: proyectiles/salva_flechas_04
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+craigsmith — «R24-01-Men Rallying.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/craigsmith/sounds/480809/
+    Ficheros: voces/carga_roma_01
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+craigsmith — «R28-30-Attack on Foreign Village.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/craigsmith/sounds/486200/
+    Ficheros: voces/carga_roma_02
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+craigsmith — «R12-46-Blowing Note on Cow Horn.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/craigsmith/sounds/479998/
+    Ficheros: instrumentos/cuerno_animal_01, instrumentos/cuerno_animal_02
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+deleted_user_2104797 — «Body fall_01.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/deleted_user_2104797/sounds/346695/
+    Ficheros: muertes/caida_02
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+DigestContent — «Crowd Screaming». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/DigestContent/sounds/459101/
+    Ficheros: voces/rota_01
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+DigPro120 — «Arrows Fly By.mp3». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/DigPro120/sounds/394004/
+    Ficheros: proyectiles/salva_flechas_02
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+ethanchase7744 — «Epic Sword Clang 2.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/ethanchase7744/sounds/439538/
+    Ficheros: combate/choque_metal_12
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+florianreichelt — «People screaming in agony when charging into battle». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/florianreichelt/sounds/563011/
+    Ficheros: voces/carga_galos_01
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+foxen10 — «Horse_Whinny.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/foxen10/sounds/149024/
+    Ficheros: caballos/relincho_04, caballos/relincho_05
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+freefire66 — «Horn002.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/freefire66/sounds/175946/
+    Ficheros: instrumentos/cuerno_03
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+fvcalderan — «Classic fanfare lick». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/classic-fanfare-lick
+    Ficheros: interfaz/victoria_02
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; estéreo; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+HaelDB — «Male Grunt/Yelling sounds». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/male-gruntyelling-sounds
+    Ficheros: voces/esfuerzo_01, voces/esfuerzo_02, voces/esfuerzo_03, voces/esfuerzo_04, voces/esfuerzo_05, voces/esfuerzo_06, voces/esfuerzo_07
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+ihitokage — «Body falling on the ground 1». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/ihitokage/sounds/395331/
+    Ficheros: muertes/caida_03
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+ihitokage — «Sword stab 2». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/ihitokage/sounds/395373/
+    Ficheros: combate/estocada_01
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Independent.nu (subido por qubodup) — «35 wooden cracks/hits/destructions». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/35-wooden-crackshitsdestructions
+    Ficheros: combate/choque_golpe_07, combate/choque_golpe_08, combate/choque_golpe_09
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+JoeDinesSound — «ARROW_WOOD_IMPACT_SINGLE_ARCHERY_01». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/JoeDinesSound/sounds/534956/
+    Ficheros: proyectiles/flecha_impacto_madera_03
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Kenney — «50 RPG sound effects». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/50-rpg-sound-effects
+    Ficheros: combate/estocada_05, combate/estocada_06, interfaz/sin_municion_01, interfaz/sin_municion_02
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Kenney — «Interface Sounds». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/interface-sounds
+    Ficheros: interfaz/orden_dada_01, interfaz/orden_dada_02, interfaz/orden_rechazada_01, interfaz/orden_rechazada_02
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+kermite607 — «Bag of chainmail chunks». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/kermite607/sounds/361798/
+    Ficheros: marcha/cota_07, marcha/cota_08
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+klavo1985 — «medieval horn by kris klavenes .wav..wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/klavo1985/sounds/402753/
+    Ficheros: instrumentos/cuerno_02
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Kresiek The Furry — «AMB Morning Sounds (Perfect Loop)». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/amb-morning-sounds-perfect-loop
+    Ficheros: ambiente/ambiente_pajaros_01
+    Cambios: recortado; convertido en bucle con fundido cruzado de 2.0 s; estéreo; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+leonelmail — «BODY FALL - V HVY - DIRT». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/leonelmail/sounds/504626/
+    Ficheros: muertes/caida_01
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+marchelonia — «heavy sword against sword or shield». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/marchelonia/sounds/588278/
+    Ficheros: combate/escudo_10, combate/escudo_11, combate/escudo_12
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+mcaseydesign — «volley of arrows01.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/mcaseydesign/sounds/474121/
+    Ficheros: proyectiles/salva_flechas_01
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+minituffy — «Large Swede Stab with Whoosh.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/minituffy/sounds/385966/
+    Ficheros: combate/estocada_02
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Mythmazter — «Arrow_Hit_1». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/Mythmazter/sounds/708223/
+    Ficheros: proyectiles/flecha_impacto_madera_04
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; limitador; convertido a Ogg/Opus y MP3
+
+NeoSpica — «Body falling». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/NeoSpica/sounds/504617/
+    Ficheros: muertes/caida_04
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Nocturnal_Vanguard — «Cheers». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/cheers-0
+    Ficheros: voces/vitores_01
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+omerbhatti34 — «Arrow Impact». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/omerbhatti34/sounds/521552/
+    Ficheros: proyectiles/flecha_impacto_madera_02
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+PixelsphereStudios — «Shield / sword hits.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/PixelsphereStudios/sounds/182112/
+    Ficheros: combate/escudo_07, combate/escudo_08, combate/escudo_09
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+poodaddy69 — «Horse». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/poodaddy69/sounds/521246/
+    Ficheros: caballos/relincho_02
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+qubodup — «15 vocal male strain/hurt/pain/jump sounds». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds
+    Ficheros: muertes/herida_10, muertes/herida_11, muertes/herida_12, muertes/herida_13
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Robin Lamb — «UI Sound Effects (Button Clicks, User Feedback, Notifications)». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/ui-sound-effects-button-clicks-user-feedback-notifications
+    Ficheros: interfaz/orden_rechazada_03
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+rubberduck — «75 CC0 breaking / falling / hit sfx». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+    Ficheros: muertes/caida_metal_01, muertes/caida_metal_02, muertes/caida_metal_03, combate/choque_golpe_10, combate/choque_golpe_11, proyectiles/piedra_impacto_03, proyectiles/piedra_impacto_04, proyectiles/piedra_impacto_05, proyectiles/piedra_impacto_06, proyectiles/pilum_impacto_04
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+rubberduck — «80 CC0 RPG SFX». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/80-cc0-rpg-sfx
+    Ficheros: proyectiles/piedra_impacto_07, proyectiles/piedra_impacto_08, proyectiles/piedra_impacto_09, marcha/cota_04, marcha/cota_05, marcha/cota_06
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Salsero_classic — «Renill de cavall / Horse Neigh». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/Salsero_classic/sounds/826753/
+    Ficheros: caballos/relincho_03
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+shadoWisp — «horse neigh shortened.wav». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/shadoWisp/sounds/269571/
+    Ficheros: caballos/relincho_01
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Sonicsheep — «shofar blast medium length two tone.m4a». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/Sonicsheep/sounds/479310/
+    Ficheros: instrumentos/cuerno_animal_03
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Spring Spring — «Various Sound Effects». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/various-sound-effects-0
+    Ficheros: proyectiles/piedra_impacto_01, proyectiles/piedra_impacto_02, proyectiles/pilum_04, proyectiles/pilum_impacto_01
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3; recortado
+
+Spring Spring — «War Theme». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/war-theme
+    Ficheros: musica/musica_batalla_02
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; estéreo; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+StarNinjas — «20 Sword Sound Effects (Attacks and Clashes)». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+    Ficheros: combate/choque_metal_01, combate/choque_metal_02, combate/choque_metal_03, combate/choque_metal_04, combate/choque_metal_05, combate/choque_metal_06
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+StarNinjas — «10 Impact/Shield Blocks». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/10-impactshield-blocks
+    Ficheros: combate/escudo_01, combate/escudo_02, combate/escudo_03, combate/escudo_04, combate/escudo_05, combate/escudo_06
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+StarNinjas — «Crowd Shouting/Speaking Ambience». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/crowd-shoutingspeaking-ambience
+    Ficheros: voces/griterio_01
+    Cambios: recortado; convertido en bucle con fundido cruzado de 1.5 s; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+stib — «marching-concrete-loop.aif». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/stib/sounds/240732/
+    Ficheros: marcha/marcha_03
+    Cambios: bucle del autor, sin recortar; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+StumpyStrust — «Their Coming (generic horn sound)». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/their-coming-generic-horn-sound
+    Ficheros: instrumentos/cuerno_04
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Thanra — «Male Death Scream». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/Thanra/sounds/178313/
+    Ficheros: muertes/grito_muerte_10
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+thebardofblasphemy — «grunts of male death and pain». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/grunts-male-death-and-pain
+    Ficheros: muertes/grito_muerte_04, muertes/grito_muerte_05, muertes/grito_muerte_06, muertes/grito_muerte_07, muertes/grito_muerte_08, muertes/herida_05, muertes/herida_06, muertes/herida_07, muertes/herida_08, muertes/herida_09
+    Cambios: recortado; silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+Twisted_Euphoria — «Arrow Impact». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/Twisted_Euphoria/sounds/205938/
+    Ficheros: proyectiles/flecha_impacto_madera_01
+    Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
+
+
+Arte del terreno (árboles, matas, rocas y texturas): del proyecto «vida», de los mismos autores.
