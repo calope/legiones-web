@@ -6,6 +6,7 @@ import { bus, E } from "./bus.js";
 import { guardarCampana, leerCampana } from "./campana.js";
 import { conectar } from "./enlace.js";
 import { conectarSonido } from "./altavoz.js";
+import { montarCreditos } from "./creditos.js";
 import { montarHud } from "./hud.js";
 import { iniciarPartida, partida, elegir, ordenar, tocar, empezar, salir } from "./partida.js";
 import { pintarTerreno } from "./batalla/terreno.js";
@@ -21,7 +22,8 @@ const px = Math.min(devicePixelRatio || 1, cfg.pantalla.dpr_max);       // px de
 
 iniciarPartida(cfg);
 montarHud(cfg);
-conectarSonido(cfg);
+const altavoz = conectarSonido(cfg);
+montarCreditos(cfg);
 
 const juego = new Phaser.Game({
   type: Phaser.AUTO, parent: "lienzo", backgroundColor: cfg.pantalla.fondo, banner: false, disableContextMenu: true,
@@ -59,7 +61,7 @@ juego.events.once("ready", () => conectar(cfg));
 
 // Para probar desde la consola (o desde un guion): estado, órdenes y medida de velocidad
 window.juego = {
-  phaser: juego, bus, E, partida, sonido: Sonido,
+  phaser: juego, bus, E, partida, sonido: Sonido, altavoz,
   estado: () => partida.estado, datos: () => partida.D, portada: () => partida.P, camara: () => partida.camara,
   abrir: (nombre) => bus.emit(E.ABRIR_PARTE, partida.P.misiones.find((m) => m.nombre === nombre)),
   empezar, salir, elegir, ordenar,
