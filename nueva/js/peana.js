@@ -714,5 +714,17 @@ const Peana = (() => {
     return [...mundo(fx, fy), Math.sin(a), Math.cos(a)];
   }
 
-  return { cargar, preparar, colocar, bases, figuras, caidos: dibujarCaidos, golpe, baja, dentro, contorno, lista: () => hojas.length > 0, de: (u) => E.vista(u).peana, hojas: () => hojas, olvidar: () => { hojas = []; caidos = []; } };
+  // El retrato de la ficha: una figura de la tropa en reposo, tan grande como quepa en el lienzo.
+  // `ficha` es la de la tropa (tipo y clase). Devuelve si lo ha pintado.
+  function retrato(lienzo, ficha) {
+    const hoja = hojas[hojas.length - 1], tipo = tipoDe(ficha), fichas = hoja && hoja.fichas[tipo];
+    if (!fichas) return false;
+    const f = fichaDe({ tipo }, fichas[0], "quieto_a").luces[0][0], g = lienzo.getContext("2d");
+    const k = Math.min(lienzo.width / f.w, lienzo.height / f.h);
+    g.clearRect(0, 0, lienzo.width, lienzo.height);
+    g.drawImage(hoja.lienzo, f.x, f.y, f.w, f.h, (lienzo.width - f.w * k) / 2, (lienzo.height - f.h * k) / 2, f.w * k, f.h * k);
+    return true;
+  }
+
+  return { cargar, preparar, colocar, bases, figuras, caidos: dibujarCaidos, golpe, baja, dentro, contorno, retrato, lista: () => hojas.length > 0, de: (u) => E.vista(u).peana, hojas: () => hojas, olvidar: () => { hojas = []; caidos = []; } };
 })();

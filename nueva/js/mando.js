@@ -37,6 +37,10 @@ let grupoElegido = 0;         // id del grupo elegido (0: ninguno)
 let modoVarias = false;       // «Varias»: tocar una tropa la añade o la quita y arrastrar traza un recuadro
 let recuadro = null;          // [x0, y0, x1, y1] en px mientras se arrastra el recuadro
 let firmaGrupos = "";         // con qué grupos se montaron sus botones
+let sobre = null;             // uid de la tropa bajo el dedo o el ratón (para enseñar sus radios de acción)
+let retratoDe = "";           // de qué es el retrato pintado en la ficha
+let trasPortada = "titulo";   // la pantalla que se enseña cuando llega la portada
+let pantallaActual = "carga";
 let pausa = false, velocidad = 0, finVisto = false;
 let pasoVisto = 0, vez = 0, antesCuadro = 0;
 const medidas = [];           // [ms, paso] para saber los pasos por segundo que salen
@@ -78,7 +82,17 @@ function guardarDificultad(clave) {
   dificultad = clave;
   try { localStorage.setItem(CLAVE_DIFICULTAD, clave); } catch (error) { /* queda en memoria */ }
 }
-const pedirPortada = (abrir = null) => mandar("portada", { guardado: leerCampana(), dificultad: leerDificultad(), abrir });
+// La campaña que se mira (clave de las que ofrece la lógica) se guarda igual
+const CLAVE_ELEGIDA = "legiones.campana_elegida";
+let campanaElegida = "";
+function leerElegida() {
+  try { return localStorage.getItem(CLAVE_ELEGIDA) || campanaElegida; } catch (error) { return campanaElegida; }
+}
+function guardarElegida(clave) {
+  campanaElegida = clave;
+  try { localStorage.setItem(CLAVE_ELEGIDA, clave); } catch (error) { /* queda en memoria */ }
+}
+const pedirPortada = (abrir = null) => mandar("portada", { guardado: leerCampana(), dificultad: leerDificultad(), campana: leerElegida(), abrir });
 const mia = (uid) => info(uid).bando === D.mando.bando;
 const grupo = (gid) => (estado && estado.grupos.find((g) => g.id === gid)) || null;
 const manda = (u) => viva(u) && !u.rota && mia(u.id);          // tropa propia que obedece
@@ -115,12 +129,20 @@ const recibir = {
   listo: () => pedirPortada(),
   portada: (m) => {
     P = JSON.parse(m.texto);
+    Iconos.configurar(P.iconos);
+    ponerBarra();
+    ponerMenu();
     Altavoz.configurar(P.sonido, oyente);
     Altavoz.portada();
     Terreno.cargar(P.terreno);                    // el arte del terreno se baja mientras se mira la portada
     pintarPortada();
     const abrir = m.abrir && P.misiones.find((x) => x.nombre === m.abrir && x.abierta);
-    if (abrir) mostrarParte(abrir); else pantalla("portada");
+    if (abrir) mostrarParte(abrir); else pantalla(trasPortada);
+  },
+  aleatoria: (m) => {                               // la lógica aún no genera batallas: se dice en el título
+    if (m.hecha) return;
+    $("titulo-nota").textContent = P.textos.sin_aleatoria;
+    pantalla("titulo");
   },
   inicio: (m) => {
     D = JSON.parse(m.texto);
@@ -134,7 +156,10 @@ const recibir = {
     medidas.length = 0;
     estado = null;
     encuadrada = finVisto = false;
-    elegida = fichaDe = recuadro = null;
+    elegida = fichaDe = recuadro = sobre = null;
+    retratoDe = "";
+    for (const [clave, texto] of Object.entries(D.mando.ficha.secciones)) $(`f-${clave}`).dataset.titulo = texto;
+    $("f-barras").replaceChildren();
     varias = []; grupoElegido = 0; modoVarias = false; firmaGrupos = "";
     $("fin").hidden = true;
     $("avisos").textContent = "";
@@ -764,6 +789,48 @@ function dibujarRecuadro(dpr) {
   ctx.globalAlpha = 1; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
 }
 
+// Los radios de acción de una tropa, a tinta discontinua en el suelo: tiro (con lo que alcanza bien, más
+// claro), pila mientras le queden, y carga. Junto al borde, su icono. Las distancias vienen de la lógica.
+function dibujarAlcances(u, enemiga, vistas = null) {
+  const A = DB.alcances, z = camara.z, radios = info(u.id).alcances, [x, y] = u.pos;
+  for (const clase of A.orden) {
+    const r = radios[clase], c = A.clases[clase];
+    if (!r || (clase === "pila" && u.pila <= 0)) continue;
+    const repetido = vistas && vistas.has(clase);          // con varias elegidas, el icono de cada clase sale una vez
+    if (vistas) vistas.add(clase);
+    const color = enemiga ? A.enemiga.color : c.color;
+    ctx.strokeStyle = ctx.fillStyle = color; ctx.lineWidth = A.grosor_px / z; ctx.lineCap = "butt";
+    if (c.eficaz && radios.eficaz) {
+      ctx.globalAlpha = enemiga ? A.enemiga.eficaz : c.eficaz;
+      ctx.beginPath(); ctx.arc(x, y, radios.eficaz, 0, 2 * PI); ctx.fill();
+    }
+    ctx.globalAlpha = enemiga ? A.enemiga.alfa : A.alfa;
+    ctx.setLineDash(c.raya_px.map((v) => v / z));
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * PI); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    if (repetido) continue;
+    // el icono, en su disco de pergamino sobre el borde (derecho en pantalla)
+    const a = (c.angulo * PI) / 180, ix = x + r * Math.sin(a), iy = y + r * Math.cos(a), lado = A.icono_px / z;
+    ctx.fillStyle = A.disco.color; ctx.lineWidth = A.disco.borde_px / z;
+    ctx.beginPath(); ctx.arc(ix, iy, lado / 2 + A.disco.holgura_px / z, 0, 2 * PI); ctx.fill(); ctx.stroke();
+    ctx.save();
+    ctx.translate(ix, iy); ctx.scale(1, -1);
+    Iconos.dibujar(ctx, Iconos.de("alcances", clase), 0, 0, lado, enemiga ? A.enemiga.color : null);
+    ctx.restore();
+  }
+}
+
+// Radios de las elegidas y, en rojo, los de la enemiga que está bajo el dedo o el ratón (o elegida para mirarla)
+function dibujarRadios() {
+  const sel = elegidas(), vistas = sel.length > 1 ? new Set() : null;
+  for (const uid of sel) dibujarAlcances(unidad(uid), false, vistas);
+  for (const uid of new Set([sobre, elegida])) {
+    const u = uid === null ? null : unidad(uid);
+    if (viva(u) && !mia(u.id)) dibujarAlcances(u, true);
+  }
+}
+
 function dibujarEleccion() {
   const sel = elegidas();
   if (sel.length > 1 || grupoElegido) return dibujarElegidas(sel.map(unidad));
@@ -842,6 +909,8 @@ function cuadro(ahora) {
   if (conFiguras && nivelFiguras() === "cerca") dibujarCaidos();
   mundo();
   dibujarZonas();
+  dibujarRadios();
+  mundo();
   if (conPeanas) {                                   // por pasadas: ninguna peana tapa a las figuras de otra
     const vivas = estado.unidades.filter(viva);
     for (const u of vivas) moverTropa(u, pasos);
@@ -900,28 +969,99 @@ function boton(texto, alPulsar, titulo) {
   return b;
 }
 
+// Un botón con su icono (config: iconos) y, debajo, un texto corto. `numero`: el del estandarte de un grupo
+function ponerIcono(b, icono, texto, numero = null) {
+  const firma = `${icono}|${texto}|${numero}|${Iconos.listo()}`;
+  if (b.dataset.icono === firma) return b;
+  b.dataset.icono = firma;
+  b.classList.add("ico");
+  b.replaceChildren(...(icono && Iconos.listo() ? [Iconos.svg(icono, numero)] : []),
+    ...(texto ? [Object.assign(document.createElement("span"), { textContent: texto })] : []));
+  return b;
+}
+const botonIcono = (icono, texto, alPulsar, titulo, numero = null) => ponerIcono(boton("", alPulsar, titulo || texto), icono, texto, numero);
+const tituloTecla = (texto, tecla) => `${texto} · ${poner(D.mando.ficha.tecla, { tecla })}`;
+
+// La barra de arriba: solo iconos (el texto, en el título de cada botón)
+function ponerBarra() {
+  if (!P || !Iconos.listo()) return;
+  const t = P.textos.barra, de = (k) => Iconos.de("barra", k), ajustes = Sonido.ajustes(), suena = !ajustes || ajustes.activo;
+  const pon = (id, icono, titulo, texto = "") => { ponerIcono($(id), de(icono), texto).title = titulo; };
+  pon("b-pausa", pausa ? "seguir" : "pausa", pausa ? t.seguir : t.pausa);
+  pon("b-velocidad", "velocidad", t.velocidad, D ? `×${D.mando.velocidades[Math.max(0, velocidad)]}` : "");
+  pon("b-encuadrar", "encuadrar", t.encuadrar);
+  pon("b-reiniciar", "reiniciar", t.reiniciar);
+  pon("b-salir", "salir", t.salir);
+  pon("b-sonido", suena ? "sonido" : "sin_sonido", t.sonido);
+  pon("b-volumen", "volumen", t.volumen);
+  pon("b-soltar", "soltar", t.soltar);
+  $("b-pausa").classList.toggle("activo", pausa);
+  $("b-sonido").classList.toggle("activo", !suena);
+}
+
+// Los botones fijos de los menús (título, parte, final): su icono delante del texto que ya traen
+function ponerMenu() {
+  const M = { "m-campana": "campana", "m-libre": "libre", "m-aleatoria": "aleatoria", "m-opciones": "opciones", "b-titulo": "volver",
+    "b-titulo2": "volver", "b-volver": "volver", "b-batalla": "batalla", "b-nueva": "nueva", "b-creditos": "creditos",
+    "b-siguiente": "siguiente", "b-otra": "repetir", "b-campana": "campana", "b-seguir": "seguir" };
+  for (const [id, clave] of Object.entries(M)) {
+    const b = $(id);
+    b.dataset.texto ||= b.textContent;
+    ponerIcono(b, Iconos.de("menu", clave), b.dataset.texto || b.textContent);
+  }
+}
+
 function montarTropas() {
   const caja = $("tropas");
   caja.textContent = "";
   Object.entries(D.unidades).filter(([, i]) => i.bando === D.mando.bando).forEach(([uid, i], k) => {
-    const b = boton("", () => (modoVarias ? alternar(Number(uid)) : elegir(Number(uid))), `Tecla ${k + 1}`);
+    const b = boton("", () => (modoVarias ? alternar(Number(uid)) : elegir(Number(uid))), tituloTecla(i.nombre, k + 1));
     b.dataset.uid = uid;
+    b.className = "ficha-tropa";
     b.innerHTML = `<span></span><small></small>`;
     b.firstChild.textContent = i.nombre;
+    b.prepend(Iconos.svg(Iconos.de("tipos", i.tipo, Iconos.de("grupos", "grupo"))));
     caja.append(b);
+  });
+}
+
+// El retrato de la ficha: la figura pintada de la tropa (o el icono de su tipo); de un grupo, su estandarte
+function ponerRetrato(clave, pintar) {
+  if (retratoDe === clave) return;
+  retratoDe = clave;
+  const lienzo = $("f-figura"), lado = Math.round(D.mando.ficha.retrato_px * Math.min(devicePixelRatio || 1, 2));
+  lienzo.width = lienzo.height = lado;
+  pintar(lienzo, lienzo.getContext("2d"), lado);
+}
+const retratoTropa = (i) => (lienzo, g, lado) => {
+  if (peanas && Peana.retrato(lienzo, i)) return;
+  Iconos.dibujar(g, Iconos.de("tipos", i.tipo, Iconos.de("grupos", "grupo")), lado / 2, lado / 2, lado * 0.8);
+};
+
+// Las barras de la ficha (de 0 a 1): hombres, moral y orden; se montan una vez y luego solo cambian de largo
+function ponerBarras(valores) {
+  const caja = $("f-barras"), F = D.mando.ficha.barras;
+  if (!caja.children.length) {
+    caja.replaceChildren(...Object.entries(F).map(([clave, texto]) => {
+      const fila = document.createElement("div");
+      fila.className = `barra ${clave}`;
+      fila.append(Object.assign(document.createElement("span"), { textContent: texto }), document.createElement("i"), document.createElement("b"));
+      fila.children[1].append(document.createElement("u"));
+      return fila;
+    }));
+  }
+  Object.keys(F).forEach((clave, k) => {
+    const [valor, texto] = valores[clave], fila = caja.children[k];
+    fila.children[1].firstChild.style.width = `${Math.round(Math.max(0, Math.min(1, valor)) * 100)}%`;
+    fila.lastChild.textContent = texto;
   });
 }
 
 const ordenar = (orden, uid = elegida) => uid !== null && mandar("orden", { unidad: uid, orden });
 
-// Órdenes con botón: [nombre en la ficha, rótulo, orden que manda, tecla]
-const BOTONES = [
-  ["mantener", "Mantener", ["mantener"], "m"],
-  ["retirada", "Retirada", ["retirada"], "r"],
-  ["encarar", "Encarar izq.", ["encarar", "izquierda"], "ArrowLeft"],
-  ["encarar", "Encarar der.", ["encarar", "derecha"], "ArrowRight"],
-  ["encarar", "Media vuelta", ["encarar", "espalda"], "ArrowDown"],
-];
+// Los botones de orden salen de la configuración (mando.botones): qué hay que saber, rótulo, orden, tecla e icono
+const botonFormacion = (n, grupo, alPulsar, titulo) => Object.assign(
+  botonIcono(Iconos.de(grupo, n), Iconos.corto(n), alPulsar, titulo || n), { value: n });
 
 function elegir(uid) {
   elegida = uid;
@@ -971,13 +1111,12 @@ function ponerGrupos(sel, g) {
   if (firma !== firmaGrupos || !caja.children.length) {
     firmaGrupos = firma;
     caja.replaceChildren(
-      Object.assign(boton(t.varias, () => ponerVarias(!modoVarias), t.varias_titulo), { id: "b-varias" }),
-      Object.assign(boton(t.agrupar, agrupar, t.agrupar_titulo), { id: "b-agrupar" }),
+      Object.assign(botonIcono(Iconos.de("grupos", "varias"), t.varias, () => ponerVarias(!modoVarias), t.varias_titulo), { id: "b-varias" }),
+      Object.assign(botonIcono(Iconos.de("grupos", "agrupar"), t.agrupar, agrupar, t.agrupar_titulo), { id: "b-agrupar" }),
       ...estado.grupos.map((x) => {
-        const b = boton("", () => elegirGrupo(x.id));
+        const b = boton("", () => elegirGrupo(x.id), x.nombre);
         b.className = "grupo";
         b.dataset.grupo = x.id;
-        b.append(Object.assign(document.createElement("span"), { textContent: x.nombre }), document.createElement("small"));
         return b;
       }));
   }
@@ -987,7 +1126,7 @@ function ponerGrupos(sel, g) {
     const x = grupo(Number(b.dataset.grupo));
     b.classList.toggle("activo", x.id === grupoElegido);
     b.classList.toggle("caida", !x.en_pie.length);
-    b.lastChild.textContent = poner(t.boton, { n: x.en_pie.length, formacion: x.formacion });
+    ponerIcono(b, Iconos.de("grupos", "grupo"), poner(t.boton, { n: x.en_pie.length, formacion: Iconos.corto(x.formacion) }), x.numero);
   }
 }
 
@@ -999,19 +1138,27 @@ function ponerFichaVarias(sel, g) {
   const clave = `varias|${g ? g.id : 0}|${sel.join()}`;
   if (fichaDe !== clave) {
     fichaDe = clave;
-    const fila = (texto, botones) => (botones.length ? [Object.assign(document.createElement("span"), { textContent: texto, className: "de-fila" }), ...botones] : []);
-    $("f-grupo").replaceChildren(...fila(t.fila_grupo, (g ? D.grupos.formaciones : [])
-      .map((n) => Object.assign(boton(n, () => aTodas(["formación", n]), poner(t.formacion, { nombre: n })), { value: n }))));
+    $("f-grupo").replaceChildren(
+      ...(g ? D.grupos.formaciones : []).map((n) => botonFormacion(n, "formaciones_grupo", () => aTodas(["formación", n]), poner(t.formacion, { nombre: n }))),
+      ...(g ? [botonIcono(Iconos.de("grupos", "disolver"), t.disolver, () => mandar("mandar", { orden: ["disolver", g.id] }))] : []));
     const formas = [...new Set(fichas.flatMap((i) => (i.ordenes.includes("formar") ? i.formaciones : [])))];
-    $("f-formaciones").replaceChildren(...fila(t.fila_tropas, formas.map((n) => Object.assign(boton(n, () => aTodas(["formar", n])), { value: n }))));
+    $("f-formaciones").replaceChildren(...formas.map((n) => botonFormacion(n, "formaciones", () => aTodas(["formar", n]))));
     $("f-ordenes").replaceChildren(
-      ...BOTONES.filter(([n]) => t.ordenes.includes(n) && fichas.some((i) => i.ordenes.includes(n)))
-        .map(([, texto, orden]) => boton(texto, () => aTodas(orden))),
-      ...(g ? [boton(t.disolver, () => mandar("mandar", { orden: ["disolver", g.id] }))] : []));
+      ...D.mando.botones.filter((o) => t.ordenes.includes(o.sabe) && fichas.some((i) => i.ordenes.includes(o.sabe)))
+        .map((o) => botonIcono(o.icono, o.texto, () => aTodas(o.orden))));
   }
+  const suma = (f) => us.reduce((a, u, k) => a + f(u, fichas[k]), 0), total = Math.max(1, suma((u, i) => i.n)), hombres = suma((u) => u.hombres);
+  const media = (f) => suma(f) / Math.max(1, us.length);
   $("f-nombre").textContent = g ? g.nombre : poner(t.sueltas, { n: sel.length });
-  $("f-datos").textContent = poner(g ? t.datos_grupo : t.datos, { n: sel.length, hombres: us.reduce((a, u) => a + u.hombres, 0), formacion: g && g.formacion });
-  $("f-estado").textContent = "";
+  $("f-datos").textContent = poner(g ? t.datos_grupo : t.datos, { n: sel.length, hombres, formacion: g && g.formacion });
+  $("f-estado").textContent = fichas.map((i) => i.nombre).join(" · ");
+  $("f-orden").replaceChildren();
+  ponerRetrato(`g|${g ? g.numero : sel.length}`, (lienzo, c, lado) => {
+    c.clearRect(0, 0, lado, lado);
+    Iconos.dibujar(c, Iconos.de("grupos", "grupo"), lado / 2, lado / 2, lado * 0.9, null, g ? g.numero : null);
+  });
+  const moral = media((u, i) => Math.max(0, u.moral) / i.moral), orden = 1 - media((u) => u.desorden);
+  ponerBarras({ hombres: [hombres / total, `${hombres}/${total}`], moral: [moral, `${Math.round(moral * 100)}%`], orden: [orden, `${Math.round(orden * 100)}%`] });
   const hacia = (u) => (u.maniobra && u.maniobra[0] === "formar" ? u.maniobra[2] : u.formacion);
   for (const b of $("f-grupo").querySelectorAll("button")) b.classList.toggle("activo", !!g && b.value === g.formacion);
   for (const b of $("f-formaciones").querySelectorAll("button")) {
@@ -1057,16 +1204,21 @@ function ponerPanel() {
     const propias = mia(u.id), suyo = grupo(u.grupo);
     $("f-grupo").replaceChildren();
     $("f-formaciones").replaceChildren(...(propias && i.ordenes.includes("formar") ? i.formaciones : [])
-      .map((n) => Object.assign(boton(n, () => ordenar(["formar", n])), { value: n })));
-    $("f-ordenes").replaceChildren(...BOTONES.filter(([n]) => propias && i.ordenes.includes(n))
-      .map(([, texto, orden, tecla]) => boton(texto, () => ordenar(orden), `Tecla ${tecla}`)));
-    if (propias && suyo) $("f-ordenes").append(boton(poner(D.mando.grupos.sacar, suyo), () => mandar("mandar", { orden: ["quitar", u.id] })));
+      .map((n) => botonFormacion(n, "formaciones", () => ordenar(["formar", n]))));
+    $("f-ordenes").replaceChildren(...D.mando.botones.filter((o) => propias && i.ordenes.includes(o.sabe))
+      .map((o) => botonIcono(o.icono, o.texto, () => ordenar(o.orden), tituloTecla(o.texto, o.tecla))));
+    if (propias && suyo) $("f-grupo").append(botonIcono(Iconos.de("grupos", "sacar"), poner(D.mando.grupos.sacar, suyo), () => mandar("mandar", { orden: ["quitar", u.id] })));
   }
   $("f-nombre").textContent = i.nombre;
   const municion = u.municion >= 0 ? ` · ${V.municion} ${u.municion}` : "";
   const grado = i.grado ? ` (${i.grado})` : "";
-  $("f-datos").textContent = `${i.tipo}${grado} · ${u.hombres}/${i.n} hombres · ${u.formacion}${municion}`;
-  $("f-estado").textContent = `${textoEstado(u)} · moral ${Math.max(0, u.moral)}/${i.moral}`;
+  $("f-datos").textContent = `${i.tipo}${grado} · ${u.formacion}${municion}`;
+  $("f-estado").textContent = textoEstado(u);
+  ponerRetrato(`u|${u.id}|${peanas}`, retratoTropa(i));
+  const enCurso = Iconos.de("estado", u.orden);            // la orden en curso, como icono sobre el retrato
+  if ($("f-orden").dataset.icono !== String(enCurso)) { $("f-orden").dataset.icono = enCurso; $("f-orden").replaceChildren(...(enCurso ? [Iconos.svg(enCurso)] : [])); }
+  const moral = Math.max(0, u.moral) / i.moral, orden = 1 - u.desorden;
+  ponerBarras({ hombres: [u.hombres / i.n, `${u.hombres}/${i.n}`], moral: [moral, `${Math.max(0, u.moral)}/${i.moral}`], orden: [orden, `${Math.round(orden * 100)}%`] });
   const hacia = u.maniobra && u.maniobra[0] === "formar" ? u.maniobra[2] : u.formacion;
   for (const b of $("f-formaciones").children) b.classList.toggle("activo", b.value === hacia);
 }
@@ -1095,9 +1247,14 @@ function mostrarFin(fin) {
   Altavoz.final(fin.resultado);
   const t = D.textos, gana = fin.resultado === "victoria";
   if (fin.cambia) guardarCampana(fin.campana);
-  $("fin").className = fin.resultado;
+  $("fin").className = `tablilla ${fin.resultado}`;
   $("fin-titulo").textContent = fin.titulo;
   $("fin-texto").textContent = fin.texto;
+  $("fin-emblema").replaceChildren(Iconos.svg(Iconos.de("fin", fin.resultado)));
+  const propias = fin.informe.reduce((a, l) => a + l.inicio - l.hombres, 0);
+  const enemigas = Object.entries(D.unidades).filter(([uid]) => !mia(Number(uid)))
+    .reduce((a, [uid, i]) => a + (unidad(Number(uid)) ? i.n - unidad(Number(uid)).hombres : 0), 0);
+  $("fin-resumen").textContent = poner(t.resumen, { propias, enemigas, reloj: reloj(estado.paso / D.pasos_por_segundo) });
   $("fin-tropas").replaceChildren(...fin.informe.map((l) => {
     const tr = document.createElement("tr");
     tr.className = l.estado;
@@ -1116,12 +1273,16 @@ function mostrarFin(fin) {
 
 // ---- pantallas: portada (campaña), parte de la misión y batalla ------------------------------
 function pantalla(cual) {
+  pantallaActual = cual;
+  $("titulo").hidden = cual !== "titulo";
+  $("opciones").hidden = cual !== "opciones";
+  if (cual === "titulo") pintarTitulo();
   $("portada").hidden = cual !== "portada";
   $("parte").hidden = cual !== "parte";
   $("carga").hidden = cual !== "carga";
   $("objetivos").hidden = cual !== "batalla";
   // los mandos del sonido van en la barra durante la batalla y arriba del pliego en las demás pantallas
-  const pliego = document.querySelector(`#${cual} .pliego`);
+  const pliego = cual === "opciones" ? $("o-sonido") : document.querySelector(`#${cual} .pliego`);
   if (pliego) pliego.prepend($("sonido")); else $("barra").insertBefore($("sonido"), $("reloj"));
 }
 
@@ -1162,6 +1323,13 @@ function pintarPortada() {
   const t = P.textos;
   $("portada-nota").textContent = campana.every((m) => m.hecha) ? t.campana_hecha : "";
   pintarDificultad();
+  // las campañas que ofrece la lógica: elegir otra la guarda y vuelve a pedir la portada
+  $("campanas").replaceChildren(...P.campanas.map((c) => {
+    const b = botonIcono(Iconos.de("menu", "campana"), c.nombre, () => { guardarElegida(c.clave); trasPortada = "portada"; pedirPortada(); });
+    b.classList.toggle("activo", c.clave === P.campana_elegida);
+    b.dataset.campana = c.clave;
+    return b;
+  }));
   $("lista-misiones").replaceChildren(...P.misiones.map((m, k) => {
     const e = estadoMision(m), b = boton("", () => mostrarParte(m));
     b.className = `mision ${e}`;
@@ -1172,6 +1340,7 @@ function pintarPortada() {
     b.children[1].firstChild.textContent = m.titulo;
     b.children[1].lastChild.textContent = m.lugar;
     b.children[2].textContent = t.estados_mision[e];
+    b.children[2].prepend(Iconos.svg(Iconos.de("misiones", e)));
     return b;
   }));
 }
@@ -1179,14 +1348,55 @@ function pintarPortada() {
 // Los niveles de dificultad: al elegir uno se guarda y se pide la portada otra vez (cambian tiempos y enemigos)
 function pintarDificultad() {
   const d = P.dificultad;
-  $("d-titulo").textContent = P.textos.dificultad;
-  $("d-niveles").replaceChildren(...d.niveles.map((n) => {
-    const b = boton(n.nombre, () => { guardarDificultad(n.clave); pedirPortada(); });
-    b.classList.toggle("activo", n.clave === d.elegida);
-    b.dataset.nivel = n.clave;
-    return b;
-  }));
-  $("d-texto").textContent = d.niveles.find((n) => n.clave === d.elegida).texto;
+  for (const caja of document.querySelectorAll(".dificultad")) {         // en la campaña y en las opciones
+    const titulo = caja.querySelector(".d-titulo");
+    if (titulo) titulo.textContent = P.textos.dificultad;
+    caja.querySelector(".d-niveles").replaceChildren(...d.niveles.map((n) => {
+      const b = botonIcono(Iconos.de("dificultad", n.clave), n.nombre, () => { guardarDificultad(n.clave); trasPortada = pantallaActual; pedirPortada(); });
+      b.classList.toggle("activo", n.clave === d.elegida);
+      b.dataset.nivel = n.clave;
+      return b;
+    }));
+    caja.querySelector(".d-texto").textContent = d.niveles.find((n) => n.clave === d.elegida).texto;
+  }
+}
+
+// El fondo del título: un mapa pintado con el arte del terreno (manchas de acuarela, ríos, costa y los
+// bosques de la portada hechos con las láminas de árboles), oscurecido hacia los bordes
+let arteTitulo = null;
+function pintarTitulo() {
+  const T = P.portada, F = T.titulo, lienzo = $("titulo-fondo"), dpr = Math.min(devicePixelRatio || 1, 2);
+  const W = lienzo.width = Math.round(innerWidth * dpr), H = lienzo.height = Math.round(innerHeight * dpr), g = lienzo.getContext("2d");
+  const base = P.terreno.arte.base;
+  arteTitulo ||= Promise.all([fetch(`${base}/${F.laminas}.json`).then((r) => r.json()),
+    ...[`${F.laminas}.webp`].map((n) => new Promise((bien) => { const i = new Image(); i.onload = () => bien(i); i.onerror = () => bien(null); i.src = `${base}/${n}`; }))]).catch(() => null);
+  const fondo = g.createLinearGradient(0, 0, 0, H);
+  F.cielo.forEach((c, k) => fondo.addColorStop(k / (F.cielo.length - 1), c));
+  g.fillStyle = fondo; g.fillRect(0, 0, W, H);
+  arteTitulo.then((arte) => {
+    if (!arte || pantallaActual !== "titulo" || lienzo.width !== W) return;
+    const [fichas, laminas] = arte, k = Math.max(W, H) / 100, ox = (W - 100 * k) / 2, oy = (H - 100 * k) / 2;
+    g.setTransform(k, 0, 0, k, ox, oy);
+    g.fillStyle = T.colores.mar; g.globalAlpha = F.mapa_alfa; g.fill(new Path2D(T.costa));
+    g.strokeStyle = T.colores.rio; g.lineWidth = F.rio; g.lineCap = "round";
+    T.rios.forEach((d) => g.stroke(new Path2D(d)));
+    g.globalAlpha = 1;
+    if (laminas) {
+      const arboles = [];
+      T.bosques.forEach(([bx, by, r], n) => {
+        for (let j = 0; j < F.arboles; j++) {
+          const [a, b] = azar(n * 131 + 7, j), pieza = F.piezas[(n + j) % F.piezas.length];
+          if (fichas[pieza]) arboles.push([bx + a * r, by + b * r * F.aplasta, fichas[pieza].r]);
+        }
+      });
+      arboles.sort((p, q) => p[1] - q[1]);
+      for (const [x, y, [sx, sy, sw, sh]] of arboles) g.drawImage(laminas, sx, sy, sw, sh, x - F.arbol / 2, y - F.arbol, F.arbol, F.arbol);
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const sombra = g.createRadialGradient(W / 2, H * F.foco, 0, W / 2, H * F.foco, Math.hypot(W, H) * F.vineta[0]);
+    sombra.addColorStop(0, "rgba(0,0,0,0)"); sombra.addColorStop(1, F.vineta[1]);
+    g.fillStyle = sombra; g.fillRect(0, 0, W, H);
+  });
 }
 
 function elemento(nombre, texto, hijo) {
@@ -1229,7 +1439,8 @@ let creditosLeidos = false;
 function ponerCreditos() {                  // el botón sale solo si muestras.json ha llegado (de ahí vienen sus textos)
   const t = Altavoz.textos();
   if (!t) return;
-  $("b-creditos").textContent = t.boton;
+  $("b-creditos").dataset.texto = t.boton;
+  ponerIcono($("b-creditos"), Iconos.de("menu", "creditos"), t.boton);
   $("b-cerrar-creditos").textContent = t.cerrar;
   $("b-creditos").hidden = false;
 }
@@ -1252,6 +1463,7 @@ async function abrirCreditos() {
 
 // Deja la batalla y vuelve a la portada (o al parte de la misión `abrir`)
 function salir(abrir = null) {
+  trasPortada = D && D.mision.libre ? "titulo" : "portada";
   Altavoz.salir();
   fichaMision += 1;
   mandar("salir");
@@ -1264,14 +1476,13 @@ function ponerPausa(valor) {
   pausa = valor;
   Altavoz.pausa(valor);
   mandar("pausa", { valor });
-  $("b-pausa").textContent = pausa ? "Seguir" : "Pausa";
-  $("b-pausa").classList.toggle("activo", pausa);
+  ponerBarra();
 }
 
 function cambiarVelocidad() {
   velocidad = (velocidad + 1) % D.mando.velocidades.length;
   mandar("velocidad", { valor: D.mando.velocidades[velocidad] });
-  $("b-velocidad").textContent = `×${D.mando.velocidades[velocidad]}`;
+  ponerBarra();
 }
 
 function reiniciar() {
@@ -1289,9 +1500,24 @@ $("b-campana").onclick = () => salir();
 $("b-creditos").onclick = abrirCreditos;
 $("b-cerrar-creditos").onclick = cerrarCreditos;
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("creditos").hidden) cerrarCreditos(); });
-$("b-volver").onclick = () => pantalla("portada");
+$("b-volver").onclick = () => pantalla(misionVista && misionVista.libre ? "titulo" : "portada");
+$("b-titulo").onclick = $("b-titulo2").onclick = () => pantalla("titulo");
+$("m-campana").onclick = () => pantalla("portada");
+$("m-opciones").onclick = () => pantalla("opciones");
+$("m-libre").onclick = () => { const libre = P.misiones.find((m) => m.libre); if (libre) mostrarParte(libre); };
+$("m-aleatoria").onclick = () => {
+  $("carga-texto").textContent = P.textos.preparando;
+  pantalla("carga");
+  mandar("aleatoria", { guardado: leerCampana(), dificultad: leerDificultad() });
+};
+// Cada botón de menú suena al pulsarlo (los de orden ya suenan al obedecer la tropa)
+addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("button");
+  if (b && P && !b.closest("#acciones")) Altavoz.tocar(P.sonido.clic);
+}, true);
+addEventListener("resize", () => { if (pantallaActual === "titulo" && P) pintarTitulo(); });
 $("b-batalla").onclick = () => misionVista && empezarMision(misionVista.nombre);
-$("b-nueva").onclick = () => { if (confirm(P.textos.borrar)) { borrarCampana(); pedirPortada(); } };
+$("b-nueva").onclick = () => { if (confirm(P.textos.borrar)) { borrarCampana(); trasPortada = "opciones"; pedirPortada(); } };
 $("b-soltar").onclick = () => elegir(null);
 document.addEventListener("visibilitychange", () => D && document.hidden && ponerPausa(true));
 
@@ -1302,8 +1528,7 @@ $("v-musica").oninput = (e) => Sonido.ajustar({ musica: e.target.value / 100 });
 $("v-efectos").oninput = (e) => Sonido.ajustar({ efectos: e.target.value / 100 });
 $("v-efectos").onchange = () => Altavoz.orden(true);          // para oír cómo queda
 Sonido.alCambiar((a) => {
-  $("b-sonido").textContent = a.activo ? "Sonido sí" : "Sonido no";
-  $("b-sonido").classList.toggle("activo", !a.activo);
+  ponerBarra();
   $("v-musica").value = a.musica * 100;
   $("v-efectos").value = a.efectos * 100;
   Altavoz.intentar();
@@ -1390,6 +1615,14 @@ lienzo.addEventListener("pointerdown", (e) => {
   const a = arrastre;
   if (uno && D) pulsacion = setTimeout(() => mantenida(a), DB.toque.mantener_ms);
 });
+// La tropa bajo el dedo o el ratón: si es enemiga se ven sus radios de acción
+function mirarBajo(e) {
+  if (!D || !estado) return;
+  const u = tropaEn(...aMundo(e.clientX, e.clientY));
+  sobre = u ? u.id : null;
+}
+lienzo.addEventListener("pointerdown", mirarBajo);
+lienzo.addEventListener("pointermove", mirarBajo);
 lienzo.addEventListener("pointermove", (e) => {
   const dedo = dedos.get(e.pointerId);
   if (!dedo || !arrastre || !D) return;
@@ -1445,9 +1678,9 @@ addEventListener("keydown", (e) => {
     "+": () => acercar(DB.encuadre.tecla, innerWidth / 2, innerHeight / 2),
     "-": () => acercar(1 / DB.encuadre.tecla, innerWidth / 2, innerHeight / 2),
   };
-  const de = BOTONES.find(([n, , , t]) => t === tecla && elegida !== null && mia(elegida) && info(elegida).ordenes.includes(n));
+  const de = D.mando.botones.find((o) => o.tecla === tecla && elegida !== null && mia(elegida) && info(elegida).ordenes.includes(o.sabe));
   const numero = Number(tecla) >= 1 && propias[Number(tecla) - 1] !== undefined;
-  const accion = fijas[tecla] || (de && (() => ordenar(de[2]))) || (numero && (() => elegir(propias[Number(tecla) - 1])));
+  const accion = fijas[tecla] || (de && (() => ordenar(de.orden))) || (numero && (() => elegir(propias[Number(tecla) - 1])));
   if (!accion) return;
   e.preventDefault();
   accion();

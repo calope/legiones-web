@@ -82,7 +82,14 @@ function latir() {
 const atender = {
   pausa: (m) => { pausa = m.valor; antes = performance.now(); },
   velocidad: (m) => { velocidad = m.valor; },
-  portada: (m) => decir("portada", { texto: puente.portada(m.guardado || "", m.dificultad || ""), abrir: m.abrir || null }),
+  portada: (m) => decir("portada", { texto: puente.portada(m.guardado || "", m.dificultad || "", m.campana || ""), abrir: m.abrir || null }),
+  aleatoria: (m) => {                     // la lógica genera una batalla y dice su nombre ("" si aún no sabe)
+    const nombre = puente.aleatoria(m.guardado || "", m.dificultad || "");
+    if (!nombre) return decir("aleatoria", { hecha: false });
+    actual = { nombre, guardado: m.guardado || "", dificultad: m.dificultad || "" };
+    decir("aleatoria", { hecha: true, nombre });
+    empezar();
+  },
   mision: (m) => { actual = { nombre: m.nombre, guardado: m.guardado || "", dificultad: m.dificultad || "" }; empezar(); },
   salir: () => salir(),
   reiniciar: () => actual && empezar(),

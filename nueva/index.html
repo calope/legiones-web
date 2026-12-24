@@ -12,14 +12,14 @@
 
 <header id="barra">
   <strong>Legiones</strong>
-  <button id="b-pausa" title="Espacio">Pausa</button>
-  <button id="b-velocidad" title="V">×1</button>
-  <button id="b-encuadrar" title="E">Encuadrar</button>
-  <button id="b-reiniciar">Reiniciar</button>
-  <button id="b-salir">Campaña</button>
+  <button id="b-pausa" class="ico" title="Espacio">Pausa</button>
+  <button id="b-velocidad" class="ico" title="V">×1</button>
+  <button id="b-encuadrar" class="ico" title="E">Encuadrar</button>
+  <button id="b-reiniciar" class="ico">Reiniciar</button>
+  <button id="b-salir" class="ico">Campaña</button>
   <span id="sonido">
-    <button id="b-sonido" title="Sonido sí o no">Sonido</button>
-    <button id="b-volumen" title="Volumen de la música y de los efectos">Vol.</button>
+    <button id="b-sonido" class="ico" title="Sonido sí o no">Sonido</button>
+    <button id="b-volumen" class="ico" title="Volumen de la música y de los efectos">Vol.</button>
     <span id="volumen" hidden>
       <label>Música <input id="v-musica" type="range" min="0" max="100" step="5"></label>
       <label>Efectos <input id="v-efectos" type="range" min="0" max="100" step="5"></label>
@@ -38,28 +38,32 @@
   <div id="avisos"></div>
 </div>
 
+<!-- El mando de la batalla: la tira de grupos y tropas, la ficha de la elegida (retrato y barras) y sus acciones -->
 <section id="panel">
-  <div id="grupos" class="fila"></div>
-  <div id="tropas"></div>
+  <div class="tira"><span id="grupos"></span><span id="tropas"></span></div>
   <div id="ficha" hidden>
-    <div id="ficha-titulo">
-      <b id="f-nombre"></b>
-      <span id="f-datos"></span>
-      <button id="b-soltar" title="Esc">Soltar</button>
+    <div id="f-retrato"><canvas id="f-figura"></canvas><span id="f-orden"></span></div>
+    <div id="f-cuerpo">
+      <div id="ficha-titulo"><b id="f-nombre"></b><span id="f-datos"></span></div>
+      <div id="f-barras"></div>
+      <div id="f-estado"></div>
     </div>
-    <div id="f-estado"></div>
-    <div id="f-grupo" class="fila"></div>
-    <div id="f-formaciones" class="fila"></div>
-    <div id="f-ordenes" class="fila"></div>
+    <button id="b-soltar" class="ico" title="Esc">Soltar</button>
   </div>
-  <div id="ayuda">Toca una tropa tuya para elegirla. Luego toca el suelo para marchar o una tropa enemiga para atacarla.
-    Arrastra para mover el mapa; rueda o pellizco para acercar. Para mandar varias a la vez pulsa «Varias» y tócalas
-    (o arrastra un recuadro), o mantén el dedo sobre cada una; con «Agrupar» quedan en un grupo que se elige de un toque.</div>
+  <div id="acciones">
+    <div id="f-ordenes" class="seccion"></div>
+    <div id="f-grupo" class="seccion"></div>
+    <div id="f-formaciones" class="seccion"></div>
+  </div>
+  <div id="ayuda">Toca una tropa tuya y luego el suelo (marchar) o una enemiga (atacar). Con «Varias», o manteniendo el dedo
+    sobre cada una, eliges varias; «Agrupar» las deja en un grupo que se elige de un toque.</div>
 </section>
 
-<div id="fin" hidden>
+<div id="fin" class="tablilla" hidden>
+  <div id="fin-emblema"></div>
   <h2 id="fin-titulo"></h2>
   <p id="fin-texto"></p>
+  <p id="fin-resumen"></p>
   <table id="fin-tropas"></table>
   <p id="fin-nota"></p>
   <div class="fila">
@@ -70,19 +74,50 @@
   </div>
 </div>
 
+<!-- Pantalla de título: el nombre sobre un mapa pintado y el menú principal -->
+<section id="titulo" class="pantalla" hidden>
+  <canvas id="titulo-fondo"></canvas>
+  <div class="cartel">
+    <p class="sobre">Bellum Gallicum</p>
+    <h1>Legiones</h1>
+    <p class="lema">La guerra de las Galias</p>
+    <nav id="menu">
+      <button id="m-campana" class="principal">Campaña</button>
+      <button id="m-libre">Batalla libre</button>
+      <button id="m-aleatoria">Batalla aleatoria</button>
+      <button id="m-opciones">Opciones</button>
+    </nav>
+    <p id="titulo-nota"></p>
+  </div>
+</section>
+
 <section id="portada" class="pantalla" hidden>
   <div class="pliego">
-    <h1>Legiones</h1>
-    <p class="lema">La guerra de las Galias · campaña</p>
+    <div class="fila cabecera"><button id="b-titulo">Menú</button><h2>Campaña</h2></div>
+    <div id="campanas" class="fila"></div>
     <div id="ruta"></div>
     <p id="portada-nota"></p>
-    <div id="dificultad">
-      <b id="d-titulo"></b>
-      <span id="d-niveles" class="fila"></span>
-      <small id="d-texto"></small>
+    <div class="dificultad">
+      <b class="d-titulo"></b>
+      <span class="d-niveles fila"></span>
+      <small class="d-texto"></small>
     </div>
     <div id="lista-misiones"></div>
-    <div class="fila pie"><button id="b-nueva">Empezar la campaña de nuevo</button><button id="b-creditos" hidden></button></div>
+  </div>
+</section>
+
+<section id="opciones" class="pantalla" hidden>
+  <div class="pliego">
+    <div class="fila cabecera"><button id="b-titulo2">Menú</button><h2>Opciones</h2></div>
+    <h3>Dificultad</h3>
+    <div class="dificultad">
+      <span class="d-niveles fila"></span>
+      <small class="d-texto"></small>
+    </div>
+    <h3>Sonido</h3>
+    <div id="o-sonido" class="fila"></div>
+    <h3>Campaña</h3>
+    <div class="fila"><button id="b-nueva">Empezar la campaña de nuevo</button><button id="b-creditos" hidden></button></div>
   </div>
 </section>
 
@@ -117,6 +152,7 @@
 <script src="js/audio/bucles.js"></script>
 <script src="js/audio/musica.js"></script>
 <script src="js/altavoz.js"></script>
+<script src="js/iconos.js"></script>
 <script src="js/terreno.js"></script>
 <script src="js/figuras.js"></script>
 <script src="js/plomo.js"></script>
