@@ -200,7 +200,7 @@ const Sonido = (() => {
       canal.gain.setValueAtTime(0, cuando);
       canal.gain.setTargetAtTime(1, cuando, m.cambio / 4);
       canal.connect(this.canales.musica);
-      this.mus = { nombre, d: m.estados[nombre], canal, paso: 0, t: cuando + 0.05, patron: "", libre: 1, frases: 0, nv: null };
+      this.mus = { nombre, d: m.estados[nombre], canal, paso: 0, t: cuando + 0.05, patron: "", libre: 1, frases: 0, nv: null, grado: 0, crece: null };
     }
 
     final(resultado, t = null) {
@@ -237,22 +237,37 @@ const Sonido = (() => {
       if (k === 0) {
         m.nv = d.niveles.filter((n) => n.desde <= this.nivel).pop() || d.niveles[0];
         m.patron = this.elegir(m.nv.tambor);
+        const cr = d.crescendo;                           // cada tantos compases, un redoble que crece
+        m.crece = cr && (compas + 1) % cr.cada === 0 ? cr : null;
+        if (m.crece) m.patron = this.elegir(cr.patrones);
         const b = d.bordon;
-        if (compas % b.compases === 0) {
-          const grado = b.grados[(compas / b.compases) % b.grados.length];
-          this.timbre(b.timbre, m.t, m.canal, this.frecuencia(d, grado, b.octava), b.compases * d.pasos * dp + b.solape, b.vol);
+        if (compas % b.compases === 0) {                  // cambia el acorde: bordón y, si hay, coro
+          m.grado = b.grados[(compas / b.compases) % b.grados.length];
+          const dura = b.compases * d.pasos * dp + b.solape;
+          this.timbre(b.timbre, m.t, m.canal, this.frecuencia(d, m.grado, b.octava), dura, b.vol);
+          const co = d.coro;
+          if (co) co.acorde.forEach((g) => this.timbre(co.timbre, m.t, m.canal, this.frecuencia(d, m.grado + g, co.octava), dura, co.vol));
         }
         if (compas >= m.libre && this.azar() < m.nv.melodia) this.frase(m, dp, compas);
       }
+      const os = d.ostinato;                              // cuerdas graves que repiten su figura sobre el acorde
+      if (os && k % os.cada === 0) {
+        const g = os.grados[(k / os.cada) % os.grados.length];
+        if (g !== null) {
+          this.timbre(os.timbre, m.t, m.canal, this.frecuencia(d, m.grado + g, os.octava), os.cada * dp * os.largo,
+            os.vol * (k % (os.cada * os.acento[0]) === 0 ? os.acento[1] : 1));
+        }
+      }
       const golpe = mu.golpes[m.patron[k]];
       if (!golpe) return;
-      const vol = d.tambor_vol * (1 + (d.tambor_sube || 0) * this.nivel) * (1 - mu.humano.vol * this.azar());
+      const crece = m.crece ? m.crece.de + ((m.crece.a - m.crece.de) * k) / d.pasos : 1;
+      const vol = d.tambor_vol * crece * (1 + (d.tambor_sube || 0) * this.nivel) * (1 - mu.humano.vol * this.azar());
       this.sonar(golpe, m.t + mu.humano.tiempo * this.azar(), m.canal, vol);
     }
 
     // Una frase de la melodía: un motivo, transportado, con el timbre que toque; luego calla
     frase(m, dp, compas) {
-      const me = m.d.melodia, motivo = this.elegir(me.motivos), sube = this.elegir(me.transportes);
+      const me = m.d.melodia, motivo = this.elegir(me.motivos), sube = this.elegir(me.transportes) + (me.sigue_acorde ? m.grado : 0);
       const voz = me.timbres[m.frases % me.timbres.length];
       let en = 0;
       for (const [grado, pasos] of motivo) {
