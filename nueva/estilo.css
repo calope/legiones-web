@@ -142,12 +142,17 @@ button.ico { display: inline-flex; align-items: center; justify-content: center;
 .cabecera { align-items: center; margin-bottom: 8px; flex-wrap: nowrap; }
 .cabecera h2 { margin: 0; }
 .cabecera button { padding: 4px 9px; min-height: 32px; font-size: 13px; }
-#campanas { margin-bottom: 8px; }
-#campanas button { padding: 4px 10px; min-height: 34px; font-size: 13px; }
+#campanas { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.campana { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 6px 10px; min-height: 46px; }
+.campana .icono { flex: none; width: 26px; height: 26px; }
+.campana .cuerpo { flex: 1; min-width: 0; }
+.campana .cuerpo b { display: block; }
+.campana .cuerpo small { opacity: 0.8; }
+.campana .marca { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
 #ruta svg { display: block; width: 100%; height: auto; border: 2px solid #4d3a1f; border-radius: 4px; }
 #ruta .nodo { cursor: pointer; }
 #ruta .nodo.cerrada { cursor: default; }
-#ruta text { font: 600 2px -apple-system, "Segoe UI", Roboto, sans-serif; pointer-events: none; }
+#ruta text { font-weight: 600; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; pointer-events: none; }
 #portada-nota { text-align: center; color: var(--rubrica); font-weight: 600; margin: 8px 0 0; }
 #portada-nota:empty { display: none; }
 .dificultad { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 10px 0 2px; }
@@ -166,11 +171,26 @@ button.ico { display: inline-flex; align-items: center; justify-content: center;
 .mision .cuerpo small { opacity: 0.8; }
 .mision .marca { flex: none; display: flex; align-items: center; gap: 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
 .mision .marca .icono { width: 18px; height: 18px; }
-#p-texto { font-size: 15px; line-height: 1.5; margin: 0; }
-#p-objetivos, #p-fuerzas { margin: 0; padding-left: 20px; }
-#p-objetivos li, #p-fuerzas li { margin: 2px 0; }
-#p-fuerzas small { opacity: 0.8; }
-#p-notas { font-size: 12px; opacity: 0.8; }
+[data-p=texto] { font-size: 15px; line-height: 1.5; margin: 0; }
+[data-p=objetivos], [data-p=fuerzas] { margin: 0; padding-left: 20px; }
+[data-p=objetivos] li, [data-p=fuerzas] li { margin: 2px 0; }
+[data-p=fuerzas] small { opacity: 0.8; }
+[data-p=notas] { font-size: 12px; opacity: 0.8; }
+/* batalla aleatoria: modos, tamaños, semilla y las etapas de la campaña */
+#aleatoria .cabecera h2 { font-size: 19px; letter-spacing: 0; white-space: nowrap; }
+#a-modos, #a-tamanos { margin-bottom: 8px; }
+#a-modos button, #a-tamanos button { flex: 1; min-height: 40px; padding: 4px 8px; font-size: 13px; }
+.semilla { align-items: center; gap: 6px; margin-bottom: 8px; }
+.semilla label { font-size: 13px; opacity: 0.85; }
+.semilla input { flex: 1; min-width: 0; min-height: 40px; padding: 4px 8px; font: inherit; color: inherit;
+  background: rgba(255, 250, 230, 0.55); border: 1px solid #6b5230; border-radius: 4px; }
+#a-batallas { flex: 0 0 56px; }
+#a-otra { min-height: 40px; padding: 4px 10px; }
+#a-nombre { margin: 6px 0 2px; }
+#a-descripcion, #campana-descripcion { font-size: 13px; line-height: 1.4; margin: 0 0 8px; }
+#a-nota { min-height: 1.2em; margin: 6px 0; font-size: 13px; opacity: 0.85; }
+#a-etapas .mision { margin-bottom: 4px; }
+#a-etapas .mision.vista { outline: 2px solid #8a6a12; }
 .pie { margin-top: 16px; justify-content: space-between; }
 
 /* El título: el nombre sobre el mapa pintado y el menú principal */

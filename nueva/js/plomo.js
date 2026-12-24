@@ -11,7 +11,7 @@
 
 const Plomo = (() => {
   const TAU = 2 * Math.PI;
-  let P, T, L, M, g, luz, vsem = 0, caja;
+  let P, T, L, M, g, luz, vsem = 0, caja, corrida = [0, 0];
 
   const h = (a, b) => { const x = Math.sin((a + vsem) * 127.1 + b * 311.7) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
   const gira = (x, y, a) => { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; };
@@ -23,7 +23,8 @@ const Plomo = (() => {
     return mezclas.get(clave);
   }
   const oscuro = (c) => mezcla(c, L.hacia, L.oscurece);
-  function toca(x, y, m) {
+  function toca(x0, y0, m) {
+    const x = x0 + corrida[0], y = y0 + corrida[1];
     if (x - m < caja[0]) caja[0] = x - m; if (x + m > caja[2]) caja[2] = x + m;
     if (y - m < caja[1]) caja[1] = y - m; if (y + m > caja[3]) caja[3] = y + m;
   }
@@ -265,14 +266,35 @@ const Plomo = (() => {
     raya(98, ...en(0, -cl * 0.8), ...en(cw * 0.15, -cl * 0.1), C.crin, 0.05);                                           // el flequillo
   }
 
+  // Pinta algo corrido de sitio (cada caballo del tiro de un carro) y con otro temblor de tinta
+  function corrido(dx, dy, semilla, pintar) {
+    const antes = corrida, sem = vsem;
+    corrida = [antes[0] + dx, antes[1] + dy]; vsem += semilla;
+    g.save(); g.translate(dx, dy);
+    pintar();
+    g.restore();
+    corrida = antes; vsem = sem;
+  }
+  // El carro de guerra visto desde arriba: el tiro de dos caballos, la lanza con su yugo, las ruedas y la caja
+  function pintarCarro(pal, p) {
+    const K = P.carro, [tx, ty] = K.tiro, [cw, cl, cy] = K.caja, [rx, rw, rd] = K.ruedas, [l0, l1, lg] = K.lanza, [yw, yg] = K.yugo;
+    linea(110, 0, l0, 0, l1, K.madera, lg);
+    [-1, 1].forEach((l, i) => corrido(l * tx, ty, 17 * (i + 1), () => pintarCaballo(pal, p)));
+    linea(111, -yw, l1, yw, l1, K.ribete, yg);
+    for (const l of [-1, 1]) tabla(112 + l, l * rx, cy, rw, rd, 0, K.ribete, { esquina: 0.45 });
+    tabla(115, 0, cy, cw, cl, 0, K.madera, { esquina: 0.25, trama: true });
+    tabla(116, 0, cy - cl * 0.06, cw * 0.74, cl * 0.72, 0, K.suelo, { esquina: 0.2, tinta: 0.5, lavado: 0.6 });
+  }
+
   // Una figura en un cuadro
   function pintarFigura(tipo, pal, anim, k) {
     const [nombre, arma] = tipo.anims[anim], molde = P.moldes[tipo.molde], p = postura(molde, nombre, k), montado = tipo.molde === "jinete";
     p.apunta = nombre === "arco";
-    if (montado && p.caballo) pintarCaballo(pal, p);
+    const enCarro = !!tipo.carro && montado && p.caballo;
+    if (enCarro) pintarCarro(pal, p); else if (montado && p.caballo) pintarCaballo(pal, p);
     const t = p.tumba, s = 1 - p.agacha, [hx0, hy0] = M.hombros, hx = hx0 * s, hy = hy0 * s * (1 + M.tumba_torso * t);
     const ladoT = montado ? -0.62 * t : 0;                // el jinete cae a la izquierda del caballo
-    const cx = p.dx + ladoT, cy = p.dy - M.tumba_atras * t;
+    const cx = p.dx + ladoT, cy = p.dy - M.tumba_atras * t + (enCarro ? P.carro.auriga : 0);
     const cg = Math.cos(p.giro), sg = Math.sin(p.giro);
     const hombro = (lado) => [cx + lado * hx * M.hombro_x * cg, cy + lado * hx * M.hombro_x * sg];
     const conEscudo = !!tipo.escudo && p.esc_modo !== "no", modo = p.esc_modo;

@@ -94,7 +94,8 @@
 <section id="portada" class="pantalla" hidden>
   <div class="pliego">
     <div class="fila cabecera"><button id="b-titulo">Menú</button><h2>Campaña</h2></div>
-    <div id="campanas" class="fila"></div>
+    <div id="campanas"></div>
+    <p id="campana-descripcion"></p>
     <div id="ruta"></div>
     <p id="portada-nota"></p>
     <div class="dificultad">
@@ -123,17 +124,52 @@
 
 <section id="parte" class="pantalla" hidden>
   <div class="pliego">
-    <p id="p-lugar" class="lema"></p>
-    <h2 id="p-titulo"></h2>
-    <p id="p-texto"></p>
+    <p data-p="lugar" class="lema"></p>
+    <h2 data-p="titulo"></h2>
+    <p data-p="texto"></p>
     <h3>Objetivos</h3>
-    <ul id="p-objetivos"></ul>
+    <ul data-p="objetivos"></ul>
     <h3>Tus tropas</h3>
-    <ul id="p-fuerzas"></ul>
-    <p id="p-notas"></p>
+    <ul data-p="fuerzas"></ul>
+    <p data-p="notas"></p>
     <div class="fila pie">
       <button id="b-volver">Volver</button>
       <button id="b-batalla" class="principal">A la batalla</button>
+    </div>
+  </div>
+</section>
+
+<!-- Batalla aleatoria: tamaño y semilla (o una campaña de varias batallas) y el parte de lo que saldría -->
+<section id="aleatoria" class="pantalla" hidden>
+  <div class="pliego">
+    <div class="fila cabecera"><button id="b-titulo3">Menú</button><h2>Batalla aleatoria</h2></div>
+    <div id="a-modos" class="fila"></div>
+    <div id="a-tamanos" class="fila"></div>
+    <div class="fila semilla">
+      <label for="a-semilla" id="a-semilla-texto"></label>
+      <input id="a-semilla" type="number" inputmode="numeric" min="0" step="1">
+      <button id="a-otra"></button>
+      <label for="a-batallas" id="a-batallas-texto"></label>
+      <input id="a-batallas" type="number" inputmode="numeric" step="1">
+    </div>
+    <div id="a-campana" hidden>
+      <h3 id="a-nombre"></h3>
+      <p id="a-descripcion"></p>
+      <div id="a-etapas"></div>
+    </div>
+    <p id="a-nota"></p>
+    <div id="a-parte" hidden>
+    <p data-p="lugar" class="lema"></p>
+    <h2 data-p="titulo"></h2>
+    <p data-p="texto"></p>
+    <h3>Objetivos</h3>
+    <ul data-p="objetivos"></ul>
+    <h3>Tus tropas</h3>
+    <ul data-p="fuerzas"></ul>
+    <p data-p="notas"></p>
+    </div>
+    <div class="fila pie">
+      <button id="a-batalla" class="principal">A la batalla</button>
     </div>
   </div>
 </section>

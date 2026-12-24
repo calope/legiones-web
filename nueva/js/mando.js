@@ -37,6 +37,7 @@ let grupoElegido = 0;         // id del grupo elegido (0: ninguno)
 let modoVarias = false;       // «Varias»: tocar una tropa la añade o la quita y arrastrar traza un recuadro
 let recuadro = null;          // [x0, y0, x1, y1] en px mientras se arrastra el recuadro
 let firmaGrupos = "";         // con qué grupos se montaron sus botones
+let trasDisolver = [];        // las tropas del grupo que se está disolviendo: quedan elegidas
 let sobre = null;             // uid de la tropa bajo el dedo o el ratón (para enseñar sus radios de acción)
 let retratoDe = "";           // de qué es el retrato pintado en la ficha
 let trasPortada = "titulo";   // la pantalla que se enseña cuando llega la portada
@@ -92,6 +93,24 @@ function guardarElegida(clave) {
   campanaElegida = clave;
   try { localStorage.setItem(CLAVE_ELEGIDA, clave); } catch (error) { /* queda en memoria */ }
 }
+// La batalla aleatoria que se está preparando: {modo, tamano, semilla, campana: {semilla, n, etapa}}. La
+// campaña aleatoria es su semilla y su número de batallas; `etapa` es la que toca (n = completada).
+const CLAVE_ALEATORIA = "legiones.aleatoria";
+let aleatoriaMemoria = "";
+const nuevaSemilla = () => Math.floor(Math.random() * P.portada.aleatoria.semilla_max);
+function leerAleatoria() {
+  let dato = null;
+  try { dato = JSON.parse(localStorage.getItem(CLAVE_ALEATORIA) || aleatoriaMemoria || "null"); } catch (error) { dato = null; }
+  const A = P.aleatoria, vale = dato && Number.isFinite(dato.semilla) && dato.campana && Number.isFinite(dato.campana.semilla);
+  if (vale) return { ...dato, tamano: A.tamanos.some((t) => t.clave === dato.tamano) ? dato.tamano : A.defecto };
+  // la primera vez se sortean las semillas y se guardan: la que se enseña es la que se juega
+  return guardarAleatoria({ modo: P.portada.aleatoria.modo, tamano: A.defecto, semilla: nuevaSemilla(), campana: { semilla: nuevaSemilla(), n: A.batallas, etapa: 0 } });
+}
+function guardarAleatoria(dato) {
+  aleatoriaMemoria = JSON.stringify(dato);
+  try { localStorage.setItem(CLAVE_ALEATORIA, aleatoriaMemoria); } catch (error) { /* queda en memoria */ }
+  return dato;
+}
 const pedirPortada = (abrir = null) => mandar("portada", { guardado: leerCampana(), dificultad: leerDificultad(), campana: leerElegida(), abrir });
 const mia = (uid) => info(uid).bando === D.mando.bando;
 const grupo = (gid) => (estado && estado.grupos.find((g) => g.id === gid)) || null;
@@ -137,12 +156,12 @@ const recibir = {
     Terreno.cargar(P.terreno);                    // el arte del terreno se baja mientras se mira la portada
     pintarPortada();
     const abrir = m.abrir && P.misiones.find((x) => x.nombre === m.abrir && x.abierta);
-    if (abrir) mostrarParte(abrir); else pantalla(trasPortada);
+    if (abrir) mostrarParte(abrir); else if (trasPortada === "aleatoria") abrirAleatoria(); else pantalla(trasPortada);
   },
-  aleatoria: (m) => {                               // la lógica aún no genera batallas: se dice en el título
-    if (m.hecha) return;
-    $("titulo-nota").textContent = P.textos.sin_aleatoria;
-    pantalla("titulo");
+  parte: (m) => {                                   // el parte de la batalla (o de la campaña) aleatoria pedida
+    if (JSON.stringify(m.pedido) !== parteEsperado) return;     // ya se ha pedido otra cosa
+    parteAleatorio = { clase: m.clase, dato: JSON.parse(m.texto) };
+    pintarAleatoria();
   },
   inicio: (m) => {
     D = JSON.parse(m.texto);
@@ -164,6 +183,7 @@ const recibir = {
     $("fin").hidden = true;
     $("avisos").textContent = "";
     montarTropas();
+    ponerBarra();
     $("o-titulo").textContent = D.mision.titulo;
     Altavoz.inicio(D, new Uint8Array(m.terreno || 0));
     const ficha = ++fichaMision, datos = D;
@@ -204,6 +224,7 @@ const recibir = {
     Altavoz.orden(m.hecho);
     if (!m.hecho && D) avisar(m.motivo, DB.aviso.rechazo);
     if (m.grupo) { modoVarias = false; elegirGrupo(m.grupo); }
+    if (m.hecho && m.orden[0] === "disolver") elegirVarias(trasDisolver);     // las tropas del grupo siguen elegidas
   },
   medida: (m) => { window.mando.medida = m; },
 };
@@ -1002,7 +1023,7 @@ function ponerBarra() {
 // Los botones fijos de los menús (título, parte, final): su icono delante del texto que ya traen
 function ponerMenu() {
   const M = { "m-campana": "campana", "m-libre": "libre", "m-aleatoria": "aleatoria", "m-opciones": "opciones", "b-titulo": "volver",
-    "b-titulo2": "volver", "b-volver": "volver", "b-batalla": "batalla", "b-nueva": "nueva", "b-creditos": "creditos",
+    "b-titulo2": "volver", "b-titulo3": "volver", "a-batalla": "batalla", "b-volver": "volver", "b-batalla": "batalla", "b-nueva": "nueva", "b-creditos": "creditos",
     "b-siguiente": "siguiente", "b-otra": "repetir", "b-campana": "campana", "b-seguir": "seguir" };
   for (const [id, clave] of Object.entries(M)) {
     const b = $(id);
@@ -1140,7 +1161,7 @@ function ponerFichaVarias(sel, g) {
     fichaDe = clave;
     $("f-grupo").replaceChildren(
       ...(g ? D.grupos.formaciones : []).map((n) => botonFormacion(n, "formaciones_grupo", () => aTodas(["formación", n]), poner(t.formacion, { nombre: n }))),
-      ...(g ? [botonIcono(Iconos.de("grupos", "disolver"), t.disolver, () => mandar("mandar", { orden: ["disolver", g.id] }))] : []));
+      ...(g ? [botonIcono(Iconos.de("grupos", "disolver"), t.disolver, () => { trasDisolver = elegidas(); mandar("mandar", { orden: ["disolver", g.id] }); })] : []));
     const formas = [...new Set(fichas.flatMap((i) => (i.ordenes.includes("formar") ? i.formaciones : [])))];
     $("f-formaciones").replaceChildren(...formas.map((n) => botonFormacion(n, "formaciones", () => aTodas(["formar", n]))));
     $("f-ordenes").replaceChildren(
@@ -1162,7 +1183,7 @@ function ponerFichaVarias(sel, g) {
   const hacia = (u) => (u.maniobra && u.maniobra[0] === "formar" ? u.maniobra[2] : u.formacion);
   for (const b of $("f-grupo").querySelectorAll("button")) b.classList.toggle("activo", !!g && b.value === g.formacion);
   for (const b of $("f-formaciones").querySelectorAll("button")) {
-    b.classList.toggle("activo", us.every((u, k) => !fichas[k].formaciones.includes(b.value) || hacia(u) === b.value));
+    b.classList.toggle("activo", us.every((u) => hacia(u) === b.value));           // solo la común a todas (o ninguna)
   }
 }
 
@@ -1247,6 +1268,12 @@ function mostrarFin(fin) {
   Altavoz.final(fin.resultado);
   const t = D.textos, gana = fin.resultado === "victoria";
   if (fin.cambia) guardarCampana(fin.campana);
+  if (fin.campana_clave) guardarElegida(fin.campana_clave);          // «Siguiente» y «Campaña» vuelven a la suya
+  const etapa = pedidoActual.clase === "etapa" ? pedidoActual : null, quedan = etapa && etapa.etapa + 1 < etapa.n;
+  if (etapa && gana) {                                               // la campaña aleatoria avanza si era la que tocaba
+    const a = leerAleatoria(), c = a.campana;
+    if (c.semilla === etapa.semilla && c.n === etapa.n && c.etapa === etapa.etapa) guardarAleatoria({ ...a, campana: { ...c, etapa: c.etapa + 1 } });
+  }
   $("fin").className = `tablilla ${fin.resultado}`;
   $("fin-titulo").textContent = fin.titulo;
   $("fin-texto").textContent = fin.texto;
@@ -1263,10 +1290,11 @@ function mostrarFin(fin) {
     });
     return tr;
   }));
-  const nota = D.mision.libre ? t.nota_libre : !gana ? t.nota_pierde : fin.cambia ? t.nota_gana : t.nota_repite;
+  const ta = t.aleatoria, notaEtapa = !gana ? ta.nota_pierde : quedan ? ta.nota_gana : ta.nota_ultima;
+  const nota = etapa ? notaEtapa : D.mision.libre ? t.nota_libre : !gana ? t.nota_pierde : fin.cambia ? t.nota_gana : t.nota_repite;
   $("fin-nota").textContent = gana && !fin.siguiente && !D.mision.libre ? `${t.campana_hecha} ${nota}` : nota;
-  $("b-siguiente").hidden = !(gana && fin.siguiente);
-  $("b-siguiente").onclick = () => salir(fin.siguiente);
+  $("b-siguiente").hidden = !(gana && (fin.siguiente || quedan));
+  $("b-siguiente").onclick = () => salir(fin.siguiente);            // en la campaña aleatoria, al pliego con la que toca
   $("b-otra").classList.toggle("principal", !gana);
   $("fin").hidden = false;
 }
@@ -1279,6 +1307,7 @@ function pantalla(cual) {
   if (cual === "titulo") pintarTitulo();
   $("portada").hidden = cual !== "portada";
   $("parte").hidden = cual !== "parte";
+  $("aleatoria").hidden = cual !== "aleatoria";
   $("carga").hidden = cual !== "carga";
   $("objetivos").hidden = cual !== "batalla";
   // los mandos del sonido van en la barra durante la batalla y arriba del pliego en las demás pantallas
@@ -1298,23 +1327,32 @@ const estadoMision = (m) => (m.libre ? "libre" : m.hecha ? "hecha" : m.abierta ?
 function pintarPortada() {
   const pm = P.portada, c = pm.colores, alto = 100 * pm.proporcion;
   const y = (v) => (v * alto) / 100;
-  const mapa = svg("svg", { viewBox: `0 0 100 ${alto}`, role: "img" });
+  // el encuadre: lo justo para que quepan las misiones de la campaña con su margen (así no salen amontonadas)
+  const campana = P.misiones.filter((m) => !m.libre), E = pm.encuadre;
+  const xs = campana.map((m) => m.donde[0]), ys = campana.map((m) => y(m.donde[1]));
+  const ancho = Math.min(100, Math.max(E.ancho_min, Math.max(...xs) - Math.min(...xs) + 2 * E.margen, (Math.max(...ys) - Math.min(...ys) + 2 * E.margen) / pm.proporcion));
+  const k = ancho / 100, entre = (v, a, b) => Math.min(b, Math.max(a, v));
+  const x0 = entre((Math.max(...xs) + Math.min(...xs) - ancho) / 2, 0, 100 - ancho), y0 = entre((Math.max(...ys) + Math.min(...ys) - ancho * pm.proporcion) / 2, 0, alto * (1 - k));
+  const dentro = (m) => m.donde[0] > x0 && m.donde[0] < x0 + ancho && y(m.donde[1]) > y0 && y(m.donde[1]) < y0 + alto * k;
+  const mapa = svg("svg", { viewBox: `${x0} ${y0} ${ancho} ${alto * k}`, role: "img" });
   mapa.append(svg("rect", { width: 100, height: alto, fill: c.tierra }));
   const grupo = svg("g", { transform: `scale(1 ${pm.proporcion})` });     // el dibujo va en 100 × 100
-  pm.bosques.forEach(([bx, by, r]) => grupo.append(svg("circle", { cx: bx, cy: by, r, fill: c.bosque, opacity: 0.55 })));
-  pm.rios.forEach((d) => grupo.append(svg("path", { d, fill: "none", stroke: c.rio, "stroke-width": 1.1, "stroke-linecap": "round" })));
-  grupo.append(svg("path", { d: pm.costa, fill: c.mar }));
+  const geo = pm.mapas[P.elegida] || pm.mapa_neutro;                    // cada campaña, su mapa (o ninguno)
+  geo.bosques.forEach(([bx, by, r]) => grupo.append(svg("circle", { cx: bx, cy: by, r, fill: c.bosque, opacity: 0.55 })));
+  geo.rios.forEach((d) => grupo.append(svg("path", { d, fill: "none", stroke: c.rio, "stroke-width": 1.1, "stroke-linecap": "round" })));
+  if (geo.costa) grupo.append(svg("path", { d: geo.costa, fill: c.mar }));
   mapa.append(grupo);
-  const campana = P.misiones.filter((m) => !m.libre);
+  const [tr0, tr1, tr2, tr3] = pm.trazo, radio = pm.nodo * k, letra = pm.letra * k;      // ruta, sus rayas y el borde del nodo
   mapa.append(svg("polyline", { points: campana.map((m) => `${m.donde[0]},${y(m.donde[1])}`).join(" "), fill: "none",
-    stroke: c.ruta, "stroke-width": 0.5, "stroke-dasharray": "1.6 1.2", opacity: 0.8 }));
-  P.misiones.forEach((m, k) => {
+    stroke: c.ruta, "stroke-width": tr0 * k, "stroke-dasharray": `${tr1 * k} ${tr2 * k}`, opacity: 0.8 }));
+  P.misiones.forEach((m, n) => {
+    if (!dentro(m)) return;                                              // la de prácticas, si cae fuera, queda en la lista
     const e = estadoMision(m), nodo = svg("g", { class: `nodo ${e}` });
     const [nx, ny] = [m.donde[0], y(m.donde[1])];
-    nodo.append(svg("circle", { cx: nx, cy: ny, r: pm.nodo, fill: c.tierra, stroke: c[e], "stroke-width": 0.7 }));
-    nodo.append(svg("text", { x: nx, y: ny + pm.letra / 3, "text-anchor": "middle", fill: c[e], "font-size": pm.letra }, m.libre ? "P" : String(k + 1)));
-    const derecha = nx < 60;
-    nodo.append(svg("text", { x: nx + (derecha ? 1 : -1) * (pm.nodo + 1.2), y: ny + pm.letra / 3, fill: c.texto, "font-size": pm.letra,
+    nodo.append(svg("circle", { cx: nx, cy: ny, r: radio, fill: c.tierra, stroke: c[e], "stroke-width": tr3 * k }));
+    nodo.append(svg("text", { x: nx, y: ny + letra / 3, "text-anchor": "middle", fill: c[e], "font-size": letra }, m.libre ? "P" : String(n + 1)));
+    const derecha = nx < x0 + ancho * pm.rotulo_a_la_derecha;
+    nodo.append(svg("text", { x: nx + (derecha ? 1 : -1) * (radio + letra / 2), y: ny + letra / 3, fill: c.texto, "font-size": letra,
       "text-anchor": derecha ? "start" : "end", opacity: m.abierta ? 1 : 0.55 }, m.titulo));
     if (m.abierta) nodo.addEventListener("click", () => mostrarParte(m));
     mapa.append(nodo);
@@ -1323,13 +1361,20 @@ function pintarPortada() {
   const t = P.textos;
   $("portada-nota").textContent = campana.every((m) => m.hecha) ? t.campana_hecha : "";
   pintarDificultad();
-  // las campañas que ofrece la lógica: elegir otra la guarda y vuelve a pedir la portada
+  // las campañas que ofrece la lógica, con su época y lo ganado: elegir otra la guarda y vuelve a pedir la portada
   $("campanas").replaceChildren(...P.campanas.map((c) => {
-    const b = botonIcono(Iconos.de("menu", "campana"), c.nombre, () => { guardarElegida(c.clave); trasPortada = "portada"; pedirPortada(); });
-    b.classList.toggle("activo", c.clave === P.campana_elegida);
+    const b = boton("", () => { guardarElegida(c.clave); trasPortada = "portada"; pedirPortada(); }, c.descripcion);
+    b.className = "campana";
+    b.classList.toggle("activo", c.clave === P.elegida);
     b.dataset.campana = c.clave;
+    b.innerHTML = `<span class="cuerpo"><b></b><small></small></span><span class="marca"></span>`;
+    b.prepend(Iconos.svg(Iconos.de("menu", c.completa ? "completa" : "campana")));
+    b.children[1].firstChild.textContent = c.nombre;
+    b.children[1].lastChild.textContent = c.epoca;
+    b.children[2].textContent = poner(t.progreso, c);
     return b;
   }));
+  $("campana-descripcion").textContent = P.campanas.find((c) => c.clave === P.elegida).descripcion;
   $("lista-misiones").replaceChildren(...P.misiones.map((m, k) => {
     const e = estadoMision(m), b = boton("", () => mostrarParte(m));
     b.className = `mision ${e}`;
@@ -1365,7 +1410,7 @@ function pintarDificultad() {
 // bosques de la portada hechos con las láminas de árboles), oscurecido hacia los bordes
 let arteTitulo = null;
 function pintarTitulo() {
-  const T = P.portada, F = T.titulo, lienzo = $("titulo-fondo"), dpr = Math.min(devicePixelRatio || 1, 2);
+  const T = { ...P.portada, ...P.portada.mapas[P.portada.mapa_titulo] }, F = T.titulo, lienzo = $("titulo-fondo"), dpr = Math.min(devicePixelRatio || 1, 2);
   const W = lienzo.width = Math.round(innerWidth * dpr), H = lienzo.height = Math.round(innerHeight * dpr), g = lienzo.getContext("2d");
   const base = P.terreno.arte.base;
   arteTitulo ||= Promise.all([fetch(`${base}/${F.laminas}.json`).then((r) => r.json()),
@@ -1405,25 +1450,116 @@ function elemento(nombre, texto, hijo) {
   return e;
 }
 
-function mostrarParte(m) {
-  const t = P.textos;
-  misionVista = m;
-  $("p-lugar").textContent = m.lugar;
-  $("p-titulo").textContent = m.titulo;
-  $("p-texto").textContent = m.texto;
-  $("p-objetivos").replaceChildren(...m.objetivos.map((o) => elemento("li", o)));
-  $("p-fuerzas").replaceChildren(...m.fuerzas.map((f) => {
+// El parte de una misión (de campaña o generada) en la caja que se diga: la pantalla del parte o el pliego aleatorio
+function ponerParte(caja, m) {
+  const t = P.textos, en = (k) => caja.querySelector(`[data-p=${k}]`);
+  en("lugar").textContent = m.lugar;
+  en("titulo").textContent = m.titulo;
+  en("texto").textContent = m.texto;
+  en("objetivos").replaceChildren(...m.objetivos.map((o) => elemento("li", o)));
+  en("fuerzas").replaceChildren(...m.fuerzas.map((f) => {
     const datos = [f.tipo, poner(t.hombres, f), m.libre ? "" : f.grado,
       f.llega_s ? poner(t.refuerzo, { reloj: reloj(f.llega_s) }) : ""].filter(Boolean).join(" · ");
     return elemento("li", `${f.nombre} `, elemento("small", datos));
   }));
   const nivel = P.dificultad.niveles.find((n) => n.clave === P.dificultad.elegida);
-  $("p-notas").textContent = `${poner(t.enemigos, { n: m.enemigos })} ${poner(t.limite, { reloj: reloj(m.limite_s) })} ${poner(t.nivel, nivel)}`;
+  en("notas").textContent = `${poner(t.enemigos, { n: m.enemigos })} ${poner(t.limite, { reloj: reloj(m.limite_s) })} ${poner(t.nivel, nivel)}`;
+}
+
+function mostrarParte(m) {
+  misionVista = m;
+  ponerParte($("parte"), m);
   pantalla("parte");
   $("parte").scrollTop = 0;
 }
 
-function empezarMision(nombre) {
+// ---- batalla aleatoria: tamaño, semilla y parte; o una campaña de varias batallas seguidas -----
+let parteEsperado = "", parteAleatorio = null, etapaVista = 0;
+function abrirAleatoria() {
+  pantalla("aleatoria");
+  etapaVista = leerAleatoria().campana.etapa;
+  pedirParte();
+}
+// Pide a la lógica el parte de lo elegido (tarda: ha de generar el mapa); mientras, no se puede empezar
+function pedirParte() {
+  const a = leerAleatoria(), c = a.campana;
+  const pedido = a.modo === "campana" ? { clase: "etapa", semilla: c.semilla, n: c.n, dificultad: leerDificultad() }
+    : { clase: "aleatoria", semilla: a.semilla, tamano: a.tamano, dificultad: leerDificultad() };
+  parteAleatorio = null;
+  parteEsperado = JSON.stringify({ tipo: "parte", ...pedido });
+  pintarAleatoria();
+  mandar("parte", pedido);
+}
+function cambiarAleatoria(cambio) {
+  guardarAleatoria({ ...leerAleatoria(), ...cambio });
+  etapaVista = leerAleatoria().campana.etapa;
+  pedirParte();
+}
+const acotar = (v, [a, b]) => Math.min(b, Math.max(a, Math.round(Number(v)) || a));
+function pintarAleatoria() {
+  const a = leerAleatoria(), c = a.campana, t = P.textos.aleatoria, A = P.aleatoria, R = P.portada.aleatoria, campana = a.modo === "campana";
+  const semilla = campana ? c.semilla : a.semilla;
+  const deSemilla = (v) => (campana ? { campana: { ...c, semilla: v, etapa: 0 } } : { semilla: v });
+  $("a-modos").replaceChildren(...Object.entries(t.modos).map(([clave, nombre]) => {
+    const b = botonIcono(Iconos.de("menu", clave === "campana" ? "campana" : "aleatoria"), nombre, () => cambiarAleatoria({ modo: clave }));
+    b.classList.toggle("activo", clave === a.modo);
+    b.dataset.modo = clave;
+    return b;
+  }));
+  $("a-tamanos").hidden = campana;
+  $("a-tamanos").replaceChildren(...A.tamanos.map((n) => {
+    const b = boton(n.nombre, () => cambiarAleatoria({ tamano: n.clave }), poner(t.tamano, n));
+    b.classList.toggle("activo", n.clave === a.tamano);
+    b.dataset.tamano = n.clave;
+    return b;
+  }));
+  $("a-semilla-texto").textContent = t.semilla;
+  $("a-semilla").max = R.semilla_max;
+  $("a-semilla").value = semilla;
+  $("a-semilla").onchange = (e) => cambiarAleatoria(deSemilla(acotar(e.target.value, [0, R.semilla_max])));
+  ponerIcono($("a-otra"), Iconos.de("menu", "semilla"), t.otra);
+  $("a-otra").onclick = () => cambiarAleatoria(deSemilla(nuevaSemilla()));
+  $("a-batallas-texto").hidden = $("a-batallas").hidden = !campana;
+  $("a-batallas-texto").textContent = t.batallas;
+  [$("a-batallas").min, $("a-batallas").max] = R.batallas;
+  $("a-batallas").value = c.n;
+  $("a-batallas").onchange = (e) => cambiarAleatoria({ campana: { ...c, n: acotar(e.target.value, R.batallas), etapa: 0 } });
+  // lo que ha contestado la lógica: el parte de la batalla, o la campaña con sus etapas y el parte de la que se mira
+  const listo = parteAleatorio && parteAleatorio.clase === (campana ? "etapa" : "aleatoria"), dato = listo ? parteAleatorio.dato : null;
+  const hecha = campana && c.etapa >= c.n, vista = Math.min(etapaVista, c.n - 1);
+  $("a-campana").hidden = !(listo && campana);
+  if (listo && campana) {
+    $("a-nombre").textContent = dato.nombre;
+    $("a-descripcion").textContent = dato.descripcion;
+    $("a-etapas").replaceChildren(...dato.partes.map((m, k) => {
+      const e = k < c.etapa ? "hecha" : k === c.etapa ? "abierta" : "cerrada", b = boton("", () => { etapaVista = k; pintarAleatoria(); });
+      b.className = `mision ${e}`;
+      b.classList.toggle("vista", k === vista);
+      b.disabled = k > c.etapa;
+      b.dataset.etapa = k;
+      b.innerHTML = `<span class="numero"></span><span class="cuerpo"><b></b><small></small></span><span class="marca"></span>`;
+      b.children[0].textContent = String(k + 1);
+      b.children[1].firstChild.textContent = m.titulo;
+      b.children[1].lastChild.textContent = m.lugar;
+      b.children[2].textContent = t.estados[e];
+      b.children[2].prepend(Iconos.svg(Iconos.de("misiones", e)));
+      return b;
+    }));
+  }
+  const parte = !listo ? null : campana ? dato.partes[vista] : dato;
+  $("a-parte").hidden = !parte;
+  if (parte) ponerParte($("a-parte"), parte);
+  $("a-nota").textContent = !listo ? t.pidiendo : hecha ? t.hecha : campana ? poner(t.etapa, { etapa: vista + 1, n: c.n }) : "";
+  $("a-batalla").disabled = !parte;
+  $("a-batalla").onclick = () => empezarMision(campana ? { clase: "etapa", semilla: c.semilla, n: c.n, etapa: vista }
+    : { clase: "aleatoria", semilla: a.semilla, tamano: a.tamano });
+}
+
+// `pedido`: {clase: "mision", nombre, campana} | {clase: "aleatoria", semilla, tamano} | {clase: "etapa", semilla, n, etapa}
+// (o solo el nombre de una misión)
+let pedidoActual = null;
+function empezarMision(pedido) {
+  pedidoActual = typeof pedido === "string" ? { clase: "mision", nombre: pedido } : pedido;
   $("carga-texto").textContent = P.textos.preparando;
   pantalla("carga");
   velocidad = -1;
@@ -1431,7 +1567,7 @@ function empezarMision(nombre) {
   ponerPausa(false);
   pasoVisto = 0;
   estado = null;
-  mandar("mision", { nombre, guardado: leerCampana(), dificultad: leerDificultad() });
+  mandar("mision", { ...pedidoActual, guardado: leerCampana(), dificultad: leerDificultad() });
 }
 
 // Créditos de las grabaciones (creditos.txt, que escribe empaquetar_sonidos.py): se leen al abrir por primera vez
@@ -1463,7 +1599,7 @@ async function abrirCreditos() {
 
 // Deja la batalla y vuelve a la portada (o al parte de la misión `abrir`)
 function salir(abrir = null) {
-  trasPortada = D && D.mision.libre ? "titulo" : "portada";
+  trasPortada = pedidoActual && pedidoActual.clase !== "mision" ? "aleatoria" : D && D.mision.libre ? "titulo" : "portada";
   Altavoz.salir();
   fichaMision += 1;
   mandar("salir");
@@ -1486,7 +1622,7 @@ function cambiarVelocidad() {
 }
 
 function reiniciar() {
-  empezarMision(D.mision.nombre);
+  empezarMision(pedidoActual);
 }
 
 $("b-pausa").onclick = () => ponerPausa(!pausa);
@@ -1501,22 +1637,18 @@ $("b-creditos").onclick = abrirCreditos;
 $("b-cerrar-creditos").onclick = cerrarCreditos;
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("creditos").hidden) cerrarCreditos(); });
 $("b-volver").onclick = () => pantalla(misionVista && misionVista.libre ? "titulo" : "portada");
-$("b-titulo").onclick = $("b-titulo2").onclick = () => pantalla("titulo");
+$("b-titulo").onclick = $("b-titulo2").onclick = $("b-titulo3").onclick = () => pantalla("titulo");
 $("m-campana").onclick = () => pantalla("portada");
 $("m-opciones").onclick = () => pantalla("opciones");
 $("m-libre").onclick = () => { const libre = P.misiones.find((m) => m.libre); if (libre) mostrarParte(libre); };
-$("m-aleatoria").onclick = () => {
-  $("carga-texto").textContent = P.textos.preparando;
-  pantalla("carga");
-  mandar("aleatoria", { guardado: leerCampana(), dificultad: leerDificultad() });
-};
+$("m-aleatoria").onclick = abrirAleatoria;
 // Cada botón de menú suena al pulsarlo (los de orden ya suenan al obedecer la tropa)
 addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("button");
   if (b && P && !b.closest("#acciones")) Altavoz.tocar(P.sonido.clic);
 }, true);
 addEventListener("resize", () => { if (pantallaActual === "titulo" && P) pintarTitulo(); });
-$("b-batalla").onclick = () => misionVista && empezarMision(misionVista.nombre);
+$("b-batalla").onclick = () => misionVista && empezarMision({ clase: "mision", nombre: misionVista.nombre, campana: misionVista.libre ? "" : P.elegida });
 $("b-nueva").onclick = () => { if (confirm(P.textos.borrar)) { borrarCampana(); trasPortada = "opciones"; pedirPortada(); } };
 $("b-soltar").onclick = () => elegir(null);
 document.addEventListener("visibilitychange", () => D && document.hidden && ponerPausa(true));
