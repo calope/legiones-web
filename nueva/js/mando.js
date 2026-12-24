@@ -63,7 +63,17 @@ function borrarCampana() {
   memoria = "";
   try { localStorage.removeItem(CLAVE); } catch (error) { /* nada que borrar */ }
 }
-const pedirPortada = (abrir = null) => mandar("portada", { guardado: leerCampana(), abrir });
+// La dificultad elegida (clave del nivel) se guarda igual; si no hay ninguna, la lógica pone la suya
+const CLAVE_DIFICULTAD = "legiones.dificultad";
+let dificultad = "";
+function leerDificultad() {
+  try { return localStorage.getItem(CLAVE_DIFICULTAD) || dificultad; } catch (error) { return dificultad; }
+}
+function guardarDificultad(clave) {
+  dificultad = clave;
+  try { localStorage.setItem(CLAVE_DIFICULTAD, clave); } catch (error) { /* queda en memoria */ }
+}
+const pedirPortada = (abrir = null) => mandar("portada", { guardado: leerCampana(), dificultad: leerDificultad(), abrir });
 const mia = (uid) => info(uid).bando === D.mando.bando;
 
 // Dos números fijos de -1 a 1 para cada cosa (desorden de un soldado, dónde cae un tiro)
@@ -608,6 +618,7 @@ function mano(camino, tirador, x, y, a) {
 
 function dibujarVuelo() {
   const cp = V.proyectiles, z = camara.z;
+  const pp = peanas ? DB.peana.proyectil : null;     // con peanas las figuras son grandes: los tiros, también
   for (let i = 0; i < vuelo.length; i += VUELO) {
     const [ox, oy, , , salida, llegada, clase, curvo, blanco] = vuelo.subarray(i, i + VUELO);
     let dx = vuelo[i + 2], dy = vuelo[i + 3];
@@ -628,14 +639,24 @@ function dibujarVuelo() {
     }
     if (forma.forma === "punto") {
       ctx.fillStyle = forma.color;
-      ctx.beginPath(); ctx.arc(sx, ay, Math.max(DB.min_px.proyectil, forma.tam * DB.proyectil_px) / z, 0, 2 * PI); ctx.fill();
+      const radio = Math.max(pp ? pp.punto_min_px : DB.min_px.proyectil, forma.tam * DB.proyectil_px) / z;
+      if (pp) { ctx.fillStyle = pp.halo; ctx.beginPath(); ctx.arc(sx, ay, radio + pp.halo_px / z, 0, 2 * PI); ctx.fill(); }
+      ctx.fillStyle = forma.color;
+      ctx.beginPath(); ctx.arc(sx, ay, radio, 0, 2 * PI); ctx.fill();
       continue;
     }
     const q = Math.max(0, k - DB.estela);
     let vx = sx - (ox + (dx - ox) * q), vy = ay - (oy + (dy - oy) * q + alto(q));
     const n = Math.hypot(vx, vy) || 1;
-    vx = (vx / n) * forma.largo; vy = (vy / n) * forma.largo;
-    ctx.strokeStyle = forma.color; ctx.lineWidth = Math.max(DB.min_px.proyectil, forma.grosor) / z; ctx.lineCap = "butt";
+    const largo = pp ? Math.max(forma.largo * pp.largo, pp.largo_min_px / z) : forma.largo;
+    const grosor = Math.max(pp ? pp.grosor_min_px : DB.min_px.proyectil, forma.grosor) / z;
+    vx = (vx / n) * largo; vy = (vy / n) * largo;
+    ctx.lineCap = "butt";
+    if (pp) {                                        // un halo claro debajo: se ve sobre la hierba y sobre el bosque
+      ctx.strokeStyle = pp.halo; ctx.lineWidth = grosor + (2 * pp.halo_px) / z;
+      ctx.beginPath(); ctx.moveTo(sx - vx, ay - vy); ctx.lineTo(sx, ay); ctx.stroke();
+    }
+    ctx.strokeStyle = forma.color; ctx.lineWidth = grosor;
     ctx.beginPath(); ctx.moveTo(sx - vx, ay - vy); ctx.lineTo(sx, ay); ctx.stroke();
   }
 }
@@ -959,6 +980,7 @@ function pintarPortada() {
   $("ruta").replaceChildren(mapa);
   const t = P.textos;
   $("portada-nota").textContent = campana.every((m) => m.hecha) ? t.campana_hecha : "";
+  pintarDificultad();
   $("lista-misiones").replaceChildren(...P.misiones.map((m, k) => {
     const e = estadoMision(m), b = boton("", () => mostrarParte(m));
     b.className = `mision ${e}`;
@@ -971,6 +993,19 @@ function pintarPortada() {
     b.children[2].textContent = t.estados_mision[e];
     return b;
   }));
+}
+
+// Los niveles de dificultad: al elegir uno se guarda y se pide la portada otra vez (cambian tiempos y enemigos)
+function pintarDificultad() {
+  const d = P.dificultad;
+  $("d-titulo").textContent = P.textos.dificultad;
+  $("d-niveles").replaceChildren(...d.niveles.map((n) => {
+    const b = boton(n.nombre, () => { guardarDificultad(n.clave); pedirPortada(); });
+    b.classList.toggle("activo", n.clave === d.elegida);
+    b.dataset.nivel = n.clave;
+    return b;
+  }));
+  $("d-texto").textContent = d.niveles.find((n) => n.clave === d.elegida).texto;
 }
 
 function elemento(nombre, texto, hijo) {
@@ -991,7 +1026,8 @@ function mostrarParte(m) {
       f.llega_s ? poner(t.refuerzo, { reloj: reloj(f.llega_s) }) : ""].filter(Boolean).join(" · ");
     return elemento("li", `${f.nombre} `, elemento("small", datos));
   }));
-  $("p-notas").textContent = `${poner(t.enemigos, { n: m.enemigos })} ${poner(t.limite, { reloj: reloj(m.limite_s) })}`;
+  const nivel = P.dificultad.niveles.find((n) => n.clave === P.dificultad.elegida);
+  $("p-notas").textContent = `${poner(t.enemigos, { n: m.enemigos })} ${poner(t.limite, { reloj: reloj(m.limite_s) })} ${poner(t.nivel, nivel)}`;
   pantalla("parte");
   $("parte").scrollTop = 0;
 }
@@ -1004,7 +1040,7 @@ function empezarMision(nombre) {
   ponerPausa(false);
   pasoVisto = 0;
   estado = null;
-  mandar("mision", { nombre, guardado: leerCampana() });
+  mandar("mision", { nombre, guardado: leerCampana(), dificultad: leerDificultad() });
 }
 
 // Créditos de las grabaciones (creditos.txt, que escribe empaquetar_sonidos.py): se leen al abrir por primera vez

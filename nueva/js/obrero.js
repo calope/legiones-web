@@ -47,7 +47,7 @@ function salir() {
 
 function empezar() {
   salir();
-  partida = puente.Partida(actual.nombre, actual.guardado);
+  partida = puente.Partida(actual.nombre, actual.guardado, actual.dificultad);
   const [texto, terreno, altura] = sacar(partida.inicio());
   datos = JSON.parse(texto);
   deuda = 0;
@@ -82,8 +82,8 @@ function latir() {
 const atender = {
   pausa: (m) => { pausa = m.valor; antes = performance.now(); },
   velocidad: (m) => { velocidad = m.valor; },
-  portada: (m) => decir("portada", { texto: puente.portada(m.guardado || ""), abrir: m.abrir || null }),
-  mision: (m) => { actual = { nombre: m.nombre, guardado: m.guardado || "" }; empezar(); },
+  portada: (m) => decir("portada", { texto: puente.portada(m.guardado || "", m.dificultad || ""), abrir: m.abrir || null }),
+  mision: (m) => { actual = { nombre: m.nombre, guardado: m.guardado || "", dificultad: m.dificultad || "" }; empezar(); },
   salir: () => salir(),
   reiniciar: () => actual && empezar(),
   pilotar: () => partida && partida.pilotar(),

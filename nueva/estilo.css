@@ -85,6 +85,10 @@ button.principal:hover { background: #b52626; }
 #ruta text { font: 600 2px -apple-system, "Segoe UI", Roboto, sans-serif; pointer-events: none; }
 #portada-nota { text-align: center; color: #d8b13a; margin: 8px 0 0; }
 #portada-nota:empty { display: none; }
+#dificultad { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 10px 0 2px; }
+#dificultad .fila { flex-wrap: nowrap; }
+#dificultad button { min-height: 34px; padding: 4px 12px; }
+#dificultad small { flex-basis: 100%; opacity: 0.8; }
 #lista-misiones { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .mision { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; }
 .mision .numero { flex: none; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center;
