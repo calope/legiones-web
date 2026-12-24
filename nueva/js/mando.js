@@ -22,6 +22,7 @@ let fichaMision = 0;          // cambia con cada misión: el terreno que tarda e
 const figuras = new Map();    // uid·4096 + soldado -> {x, y, mx, my, papel, fila, vez}
 const radios = new Map();     // uid -> radio de la tropa (m)
 let destellos = [];           // {x, y, color, hasta}
+let peanas = false;           // dibujo.estilo es «peana» y sus hojas están pintadas (js/peana.js)
 let hojas = null;             // las hojas de figuras de la misión (js/figuras.js) si dibujo.estilo es «figuras»
 const vistas = new Map();     // uid -> lo que la vista recuerda de la tropa (sus figuras, su centro, su lienzo guardado…)
 let caidos = [];              // {x, y, giro, pieza}: los caídos que de cerca se dibujan como figura tumbada
@@ -127,7 +128,7 @@ const recibir = {
     vuelo = new Float32Array(m.vuelo);
     tomarSoldados(e, new Float32Array(m.soldados));
     anotarEstado(e);
-    e.bajas.forEach(([x, y, uid]) => marcarCaido(x, y, uid));
+    e.bajas.forEach(([x, y, uid]) => { marcarCaido(x, y, uid); const u = peanas && unidad(uid); if (u) Peana.baja(u, x, y, tAnim); });
     e.chispas.forEach(([x, y, clase]) => chispa(x, y, clase));
     e.avisos.forEach(([uid, texto]) => avisar(`${info(uid).nombre}: ${texto}`, colores(info(uid).bando)[0]));
     Altavoz.estado(e, D);
@@ -384,6 +385,20 @@ function prepararFiguras() {
   caidos = [];
   tAnim = 0;
   hojas = null;
+  peanas = false;
+  Peana.olvidar();
+  if (DB.estilo === "peana") {                    // las texturas del papel tardan un instante: mientras, símbolos
+    const datos = D;
+    Peana.cargar(DB.plomo).then(() => {
+      if (datos !== D || DB.estilo !== "peana") return;
+      const hechas = Peana.preparar(DB, Object.values(D.unidades), {
+        info, formacion: (nombre) => D.formaciones[nombre], mirada, vista: (u) => vistaDe(u) });
+      window.mando.hojas_ms = hechas.ms;
+      window.mando.hojas_peana = hechas;
+      peanas = true;
+    });
+    return;
+  }
   if (DB.estilo !== "figuras") return;
   hojas = Figuras.hacer(DB.figuras, Object.values(D.unidades).map((i) => [i.tipo, i.clase, i.bando in DB.figuras.paletas ? i.bando : "otro"]));
   window.mando.hojas_ms = hojas.ms;
@@ -409,7 +424,12 @@ function anotarEstado(e) {
     v.mueve = Math.hypot(u.pos[0] - v.pos[0], u.pos[1] - v.pos[1]) > DB.figuras.mueve_tropa_m;
     v.pos = u.pos;
     v.heridos = u.heridos ? new Set(u.heridos) : null;
-    for (const id of u.golpean || []) { const fig = figuras.get(u.id * 4096 + id); if (fig) fig.golpe = tAnim; }
+    for (const id of u.golpean || []) {
+      const fig = figuras.get(u.id * 4096 + id);
+      if (!fig) continue;
+      fig.golpe = tAnim;
+      if (peanas) Peana.golpe(u, fig, tAnim, e.unidades);
+    }
   }
   for (const uid of vistas.keys()) if (!e.unidades.some((u) => u.id === uid)) vistas.delete(uid);
 }
@@ -638,11 +658,14 @@ function dibujarEleccion() {
   const u = elegida === null ? null : unidad(elegida);
   if (!u) return;
   const s = DB.seleccion, z = camara.z, radio = (radios.get(u.id) || 0) + s.holgura_m;
-  const r = (u.rumbo * PI) / 180, fx = Math.sin(r), fy = Math.cos(r);
+  const r = (u.rumbo * PI) / 180;
+  let fx = Math.sin(r), fy = Math.cos(r), px = u.pos[0] + fx * radio, py = u.pos[1] + fy * radio;
   ctx.strokeStyle = s.color; ctx.fillStyle = s.color; ctx.lineWidth = s.grosor_px / z; ctx.lineCap = "butt";
-  ctx.beginPath(); ctx.arc(u.pos[0], u.pos[1], radio, 0, 2 * PI); ctx.stroke();
-  // hacia dónde mira: una punta sobre el círculo
-  const px = u.pos[0] + fx * radio, py = u.pos[1] + fy * radio, k = s.flecha_m;
+  // con peanas, el contorno de la peana; si no, un círculo. Y hacia dónde mira: una punta
+  const frente = peanas ? Peana.contorno(ctx, u, DB.peana.seleccion.holgura_m) : null;
+  if (frente) { ctx.lineWidth = DB.peana.seleccion.grosor_px / z; [px, py, fx, fy] = frente; }
+  else { ctx.beginPath(); ctx.arc(u.pos[0], u.pos[1], radio, 0, 2 * PI); ctx.stroke(); }
+  const k = s.flecha_m;
   ctx.beginPath();
   ctx.moveTo(px + fx * k, py + fy * k);
   ctx.lineTo(px + fy * k * 0.5, py - fx * k * 0.5);
@@ -683,6 +706,9 @@ function dibujarRotulos(dpr) {
   }
 }
 
+// Acabada la misión, las figuras del bando que gana lo celebran
+const venceBando = (bando) => !!estado.fin && (estado.fin.resultado === "victoria") === (bando === D.mando.bando);
+
 function cuadro(ahora) {
   requestAnimationFrame(cuadro);
   if (!D || !estado || !terreno || ahora - antesCuadro < 1000 / DB.fps - 2) return;
@@ -693,7 +719,7 @@ function cuadro(ahora) {
   const pasos = pausa ? 0 : dt * D.pasos_por_segundo * D.mando.velocidades[velocidad];
   pasoVisto = Math.min(estado.paso, Math.max(pasoVisto + pasos, estado.paso - D.mando.pasos_max));
   const dpr = lienzo.width / innerWidth, z = camara.z, m = D.mapa;
-  const conFiguras = DB.estilo === "figuras" && !!hojas;
+  const conFiguras = DB.estilo === "figuras" && !!hojas, conPeanas = DB.estilo === "peana" && peanas;
   if (!pausa) tAnim += dt * D.mando.velocidades[velocidad];
   lente = { k: z * dpr, tx: (innerWidth / 2 - camara.x * z) * dpr, ty: (innerHeight / 2 + camara.y * z) * dpr };
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -712,7 +738,15 @@ function cuadro(ahora) {
   if (conFiguras && nivelFiguras() === "cerca") dibujarCaidos();
   mundo();
   dibujarZonas();
-  for (const u of estado.unidades) {
+  if (conPeanas) {                                   // por pasadas: ninguna peana tapa a las figuras de otra
+    const vivas = estado.unidades.filter(viva);
+    for (const u of vivas) moverTropa(u, pasos);
+    Peana.colocar(vivas, tAnim, z);
+    Peana.caidos(ctx, lente, tAnim, true);
+    Peana.bases(ctx, lente, z, vivas);
+    Peana.figuras(ctx, lente, z, vivas, tAnim, venceBando);
+    Peana.caidos(ctx, lente, tAnim, false);
+  } else for (const u of estado.unidades) {
     if (!viva(u)) continue;
     moverTropa(u, pasos);
     if (conFiguras) dibujarTropaFiguras(u); else dibujarTropa(u);
@@ -721,7 +755,7 @@ function cuadro(ahora) {
   dibujarVuelo();
   dibujarDestellos(ahora);
   dibujarEleccion();
-  if (conFiguras) dibujarEstandartes(dpr);
+  if (conFiguras || conPeanas) dibujarEstandartes(dpr);
   dibujarRotulos(dpr);
   ponerReloj();
   costeCuadro += (performance.now() - t0 - costeCuadro) * (costeCuadro ? 0.1 : 1);
@@ -1065,6 +1099,11 @@ function tropaEn(x, y) {
   let mejor = null, cerca = Infinity;
   for (const u of estado.unidades) {
     if (!viva(u)) continue;
+    if (peanas) {                                    // el área de toque es la peana
+      const d = Peana.dentro(u, x, y, Math.max(DB.peana.toque_holgura_m, t.radio_px / camara.z));
+      if (d >= 0 && d < cerca) { mejor = u; cerca = d; }
+      continue;
+    }
     const d = Math.hypot(u.pos[0] - x, u.pos[1] - y);
     const alcance = Math.max((radios.get(u.id) || 0) + t.holgura_m, t.radio_px / camara.z);
     if (d <= alcance && d < cerca) { mejor = u; cerca = d; }
@@ -1166,8 +1205,9 @@ window.mando = {
   portada: () => P, abrir: (nombre) => mostrarParte(P.misiones.find((m) => m.nombre === nombre)),
   empezar: empezarMision, salir, pilotar: () => mandar("pilotar"), guardar: guardarCampana, leer: leerCampana,
   medir: (pasos = 400, tanda = 2) => mandar("medir", { pasos, tanda }),
-  // estilo("figuras" | "simbolos"): cambia cómo se dibujan las tropas en la misión en marcha
-  estilo: (nombre) => { DB.estilo = nombre; if (nombre === "figuras" && !hojas) { const c = caidos; prepararFiguras(); caidos = c; } },
+  // estilo("peana" | "figuras" | "simbolos"): cambia cómo se dibujan las tropas en la misión en marcha
+  estilo: (nombre) => { DB.estilo = nombre; if ((nombre === "figuras" && !hojas) || (nombre === "peana" && !peanas)) { const c = caidos; prepararFiguras(); caidos = c; } },
+  peana: Peana,
   hojas: () => hojas, hojas_ms: 0, repintadas: 0,
   pasos_s: 0, puede: 0, medida: null, cuadro_ms: 0, cuadros: 0, pintado: null, sonido: Sonido, altavoz: Altavoz,
 };
