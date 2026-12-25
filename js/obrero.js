@@ -1,13 +1,30 @@
 // Obrero: aquí vive Pyodide con la lógica de Legiones. La página solo dibuja y manda órdenes.
-// Mensajes que recibe: {tipo: "portada"|"mision"|"salir"|"pausa"|"velocidad"|"orden"|"reiniciar"|
-//                             "pilotar"|"medir", ...}
-// Mensajes que manda:  carga (texto de progreso), listo, portada, inicio, estado, respuesta,
-//                      medida, error.
+// Mensajes que recibe: {tipo: "portada"|"mision"|"parte"|"salir"|"pausa"|"velocidad"|"orden"|"reiniciar"|
+//                             "mandar"|"pilotar"|"medir", ...}
+// Mensajes que manda:  carga (texto de progreso), listo, portada, parte, inicio, estado, respuesta,
+//                      mandado, medida, error.
+// `mision` y `parte` llevan `clase`: "mision" (una de campaña o libre, por `nombre` y `campana`),
+// "aleatoria" (`semilla`, `tamano`), "etapa" (`semilla`, `etapa`, `n`: una batalla de una campaña aleatoria)
+// o "leccion" (`clave`: una lección de la práctica; con ella valen `gesto` {nombre} y `saltar`).
 // La campaña guardada (JSON) la tiene la página (localStorage) y viaja en `guardado`.
 const RAIZ = "/app";
 let pyodide = null, puente = null, partida = null, datos = null;
 let pausa = false, velocidad = 1, deuda = 0, antes = 0, reloj = null;
-let actual = null;            // {nombre, guardado} de la misión en marcha
+let actual = null;            // el mensaje `mision` de la batalla en marcha (para reiniciarla)
+
+// Cómo arranca la lógica cada clase de batalla, y el parte que enseña antes de empezarla
+const texto = (v) => v || "";
+const partidas = {
+  mision: (a) => (a.campana ? puente.mision_de_campana(a.campana, a.nombre, texto(a.guardado), texto(a.dificultad))
+    : puente.Partida(a.nombre, texto(a.guardado), texto(a.dificultad))),
+  aleatoria: (a) => puente.batalla_aleatoria(a.semilla, texto(a.dificultad), texto(a.tamano)),
+  etapa: (a) => puente.batalla_de_campana_aleatoria(a.semilla, a.etapa, a.n, texto(a.dificultad)),
+  leccion: (a) => puente.leccion_(a.clave),
+};
+const partes = {
+  aleatoria: (a) => puente.parte_aleatorio(a.semilla, texto(a.dificultad), texto(a.tamano)),
+  etapa: (a) => puente.campana_aleatoria(a.semilla, a.n, texto(a.dificultad)),
+};
 
 const decir = (tipo, cosas = {}, ceder = []) => self.postMessage({ tipo, ...cosas }, ceder);
 
@@ -20,7 +37,7 @@ function sacar(proxy) {
 
 async function arrancar() {
   decir("carga", { texto: "Bajando el paquete del juego…" });
-  const registros = await (await fetch(new URL("../paquete.json", self.location))).json();
+  const registros = await (await fetch(new URL(`../paquete.json${self.location.search}`, self.location))).json();
   const ficheros = new Map(registros);
   const arranque = JSON.parse(ficheros.get("arranque.json"));
   decir("carga", { texto: "Cargando Python (Pyodide)…" });
@@ -47,7 +64,7 @@ function salir() {
 
 function empezar() {
   salir();
-  partida = puente.Partida(actual.nombre, actual.guardado);
+  partida = partidas[actual.clase || "mision"](actual);
   const [texto, terreno, altura] = sacar(partida.inicio());
   datos = JSON.parse(texto);
   deuda = 0;
@@ -82,8 +99,11 @@ function latir() {
 const atender = {
   pausa: (m) => { pausa = m.valor; antes = performance.now(); },
   velocidad: (m) => { velocidad = m.valor; },
-  portada: (m) => decir("portada", { texto: puente.portada(m.guardado || ""), abrir: m.abrir || null }),
-  mision: (m) => { actual = { nombre: m.nombre, guardado: m.guardado || "" }; empezar(); },
+  portada: (m) => decir("portada", { texto: puente.portada(m.guardado || "", m.dificultad || "", m.campana || ""), abrir: m.abrir || null }),
+  parte: (m) => decir("parte", { clase: m.clase, pedido: m, texto: partes[m.clase](m) }),
+  mision: (m) => { actual = m; empezar(); },
+  gesto: (m) => { if (partida) { partida.gesto(m.nombre); mandarEstado(0); } },     // práctica: lo que hace el jugador
+  saltar: () => { if (partida) { partida.saltar(); mandarEstado(0); } },
   salir: () => salir(),
   reiniciar: () => actual && empezar(),
   pilotar: () => partida && partida.pilotar(),
@@ -92,6 +112,12 @@ const atender = {
     const [hecho, motivo] = JSON.parse(partida.ordenar(m.unidad, JSON.stringify(m.orden)));
     decir("respuesta", { unidad: m.unidad, orden: m.orden, hecho, motivo });
     if (pausa) mandarEstado(0);          // en pausa, que el panel vea la orden ya
+  },
+  mandar: (m) => {                        // a varias tropas o a un grupo (mando.mandar)
+    if (!partida) return;
+    const [hecho, motivo, grupo] = JSON.parse(partida.mandar(JSON.stringify(m.orden)));
+    decir("mandado", { orden: m.orden, hecho, motivo, grupo });
+    if (pausa || grupo) mandarEstado(0);  // que el panel vea ya el grupo nuevo
   },
   medir: (m) => {                         // pasos a toda máquina, para saber cuánto da el equipo
     if (!partida) return;
