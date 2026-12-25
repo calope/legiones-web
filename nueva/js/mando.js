@@ -175,7 +175,7 @@ const recibir = {
     figuras.clear();
     radios.clear();
     prepararFiguras();
-    Obras.inicio(D, { info, ordenar, avisar, vista: vistaDe });
+    Obras.inicio(D, { info, ordenar, avisar, vista: vistaDe, colores });
     destellos = [];
     medidas.length = 0;
     estado = null;
@@ -201,6 +201,11 @@ const recibir = {
   },
   estado: (m) => {
     const e = JSON.parse(m.texto);
+    if (e.nuevas) {                                 // tropas que salen en plena batalla (una máquina tomada): su ficha, antes que nada
+      Object.assign(D.unidades, e.nuevas);
+      montarTropas();
+      if (DB.estilo === "figuras") prepararFiguras();
+    }
     estado = e;
     vuelo = new Float32Array(m.vuelo);
     tomarSoldados(e, new Float32Array(m.soldados));

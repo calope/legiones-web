@@ -10,7 +10,7 @@
 const Obras = (() => {
   const PI = Math.PI;
   let C = null, D = null, E = null;
-  let tramos = [], capas = null, hoyos = [], gesto = null;
+  let tramos = [], capas = null, hoyos = [], gesto = null, sueltas = [];
 
   // Un número repetible entre 0 y 1 para cada estaca (que no bailen de un cuadro a otro)
   const suerte = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -30,7 +30,7 @@ const Obras = (() => {
 
   function inicio(datos, enlace) {
     D = datos; C = D.dibujo.obras; E = enlace;
-    tramos = []; capas = null; hoyos = []; gesto = null;
+    tramos = []; capas = null; hoyos = []; gesto = null; sueltas = [];
   }
 
   // Los caminos de todo lo que no se mueve, rehechos solo cuando la lógica manda tramos nuevos
@@ -82,6 +82,7 @@ const Obras = (() => {
 
   function estado(e, t) {
     if (e.obras) { tramos = e.obras; capas = null; }
+    sueltas = e.abandonadas || [];
     for (const [x, y, r] of e.hoyos || []) hoyos.push({ x, y, r, t });
     if (hoyos.length > C.hoyo.max) hoyos.splice(0, hoyos.length - C.hoyo.max);
   }
@@ -133,17 +134,22 @@ const Obras = (() => {
     }
   }
 
+  // Dónde va la pieza `k` de una máquina de `m.piezas` en `pos`, mirando a `rumbo`
+  function sitioPieza(m, pos, rumbo, k) {
+    const r = (rumbo * PI) / 180, fx = Math.sin(r), fy = Math.cos(r), dx = Math.cos(r), dy = -Math.sin(r), q = k - (m.piezas - 1) / 2;
+    return [pos[0] + fx * m.delante + dx * q * m.entre, pos[1] + fy * m.delante + dy * q * m.entre];
+  }
+
   function maquina(g, u, t) {
     const i = E.info(u.id), m = i.maquina, M = C.maquina, forma = m && M.por_tipo[i.tipo];
-    if (!forma || u.fuera || u.hombres <= 0) return;
-    const r = (u.rumbo * PI) / 180, fx = Math.sin(r), fy = Math.cos(r), dx = Math.cos(r), dy = -Math.sin(r);
+    if (!forma || u.fuera || u.hombres <= 0 || u.pieza === false) return;      // la dotación que la ha dejado, sin ella
+    const r = (u.rumbo * PI) / 180;
     const servidas = Math.min(m.piezas, Math.ceil(u.hombres / m.sirvientes));
     const v = E.vista(u);
     if (v.salvaPieza !== u.salva) { v.salvaPieza = u.salva; v.tSalva = v.salvaPieza === undefined ? -1e9 : t; }
     for (let k = 0; k < servidas; k++) {
-      const q = k - (m.piezas - 1) / 2;
       g.save();
-      g.translate(u.pos[0] + fx * m.delante + dx * q * m.entre, u.pos[1] + fy * m.delante + dy * q * m.entre);
+      g.translate(...sitioPieza(m, u.pos, u.rumbo, k));
       g.rotate(-r);
       g.globalAlpha = C.sombra.alfa; g.fillStyle = C.sombra.color;
       g.beginPath(); g.ellipse(C.sombra.m[0], C.sombra.m[1], forma.sombra[0], forma.sombra[1], 0, 0, 2 * PI); g.fill();
@@ -159,11 +165,30 @@ const Obras = (() => {
     }
   }
 
+  // Las piezas que su dotación ha dejado en el suelo: desmontadas, algo apagadas y con un aro a rayas
+  // (del color de quien la está tomando, si hay alguien a su lado)
+  function abandonada(g, z, a) {
+    const M = C.maquina, A = M.abandonada, forma = M.por_tipo[a.tipo], m = D.maquinas[a.tipo];
+    if (!forma || !m) return;
+    g.globalAlpha = A.alfa;
+    for (let k = 0; k < m.piezas; k++) {
+      g.save(); g.translate(...sitioPieza(m, a.pos, a.rumbo, k)); g.rotate((-a.rumbo * PI) / 180);
+      trazos(g, forma.desmontada, M);
+      g.restore();
+    }
+    const [x, y] = sitioPieza(m, a.pos, a.rumbo, (m.piezas - 1) / 2), quien = a.por >= 0 && E.info(a.por);
+    g.globalAlpha = A.aro_alfa; g.lineWidth = A.aro_px / z; g.setLineDash(A.raya_px.map((v) => v / z));
+    g.strokeStyle = quien ? E.colores(quien.bando)[0] : A.aro;
+    g.beginPath(); g.arc(x, y, A.aro_m, 0, 2 * PI); g.stroke();
+    g.setLineDash([]); g.globalAlpha = 1;
+  }
+
   // ---- encima de las tropas: las piezas de las máquinas, el fuego y el trazo de la obra que se está mandando ----
   function encima(g, z, t, paso, unidades) {
     if (!C) return;
     const F = C.fuego;
     g.lineCap = "round"; g.lineJoin = "round";
+    for (const a of sueltas) abandonada(g, z, a);
     for (const u of unidades) maquina(g, u, t);
     for (const tr of tramos) {
       if (tr.estado !== "arde") continue;
