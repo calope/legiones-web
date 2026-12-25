@@ -491,6 +491,11 @@ const Peana = (() => {
       if (k >= 0 && d < S.alcance_m && t - q.recibe[k] > S.s + S.espera_s) { q.recibe[k] = t + S.retraso_s; break; }
     }
   }
+  function choque(u, t) {                                // entra en contacto: la primera fila acusa el golpe
+    const p = E.vista(u).peana, S = C.sacudida;
+    if (!p || p.n < 1 || p.techo) return;
+    for (let j = 0; j < p.n; j++) if (p.fila[j] === 0 && t - p.recibe[j] > S.s) p.recibe[j] = t + Math.abs(azar(u.id * 31 + j, 7)[0]) * S.retraso_s;
+  }
   function baja(u, x, y, t) {                            // cae un soldado: la figura más cercana se sacude
     const p = E.vista(u).peana;
     if (!p || p.n < 1) return;
@@ -726,5 +731,5 @@ const Peana = (() => {
     return true;
   }
 
-  return { cargar, preparar, colocar, bases, figuras, caidos: dibujarCaidos, golpe, baja, dentro, contorno, retrato, lista: () => hojas.length > 0, de: (u) => E.vista(u).peana, hojas: () => hojas, olvidar: () => { hojas = []; caidos = []; } };
+  return { cargar, preparar, colocar, bases, figuras, caidos: dibujarCaidos, golpe, baja, choque, dentro, contorno, retrato, lista: () => hojas.length > 0, de: (u) => E.vista(u).peana, hojas: () => hojas, olvidar: () => { hojas = []; caidos = []; } };
 })();

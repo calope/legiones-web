@@ -47,9 +47,11 @@
   </aside>
   <div id="avisos"></div>
 </div>
+<div id="pregon" hidden></div>
 
 <!-- El mando de la batalla: la tira de grupos y tropas, la ficha de la elegida (retrato y barras) y sus acciones -->
 <section id="panel">
+  <button id="b-plegar"></button>
   <div class="tira"><span id="grupos"></span><span id="tropas"></span></div>
   <div id="ficha" hidden>
     <div id="f-retrato"><canvas id="f-figura"></canvas><span id="f-orden"></span></div>
@@ -99,8 +101,10 @@
       <button id="m-libre">Batalla libre</button>
       <button id="m-aleatoria">Batalla aleatoria</button>
       <button id="m-opciones">Opciones</button>
+      <button id="m-creditos"></button>
     </nav>
     <p id="titulo-nota"></p>
+    <p id="titulo-pie"></p>
   </div>
 </section>
 
@@ -130,6 +134,8 @@
     </div>
     <h3>Sonido</h3>
     <div id="o-sonido" class="fila"></div>
+    <h3 id="o-efectos-titulo"></h3>
+    <div id="o-efectos" class="fila"></div>
     <h3>Campaña</h3>
     <div class="fila"><button id="b-nueva">Empezar la campaña de nuevo</button><button id="b-creditos" hidden></button></div>
   </div>
@@ -209,6 +215,7 @@
 <section id="creditos" hidden>
   <div class="pliego">
     <div class="fila pie"><button id="b-cerrar-creditos"></button></div>
+    <div id="creditos-autor"></div>
     <pre id="creditos-texto"></pre>
   </div>
 </section>
@@ -225,6 +232,7 @@
 <script src="js/figuras.js"></script>
 <script src="js/plomo.js"></script>
 <script src="js/peana.js"></script>
+<script src="js/efectos.js"></script>
 <script src="js/mando.js"></script>
 </body>
 </html>

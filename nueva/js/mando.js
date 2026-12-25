@@ -152,6 +152,10 @@ const recibir = {
     ponerBarra();
     ponerMenu();
     Altavoz.configurar(P.sonido, oyente);
+    Efectos.configurar(P.efectos, { sonar: (nombre, donde) => Altavoz.tocar(nombre, donde), icono: (nombre) => Iconos.svg(nombre),
+      pausa: () => pausa, centro: (u) => u.pos, get bandos() { return V.bandos; } });
+    ponerEfectos();
+    ponerCreditos();
     Altavoz.portada();
     Terreno.cargar(P.terreno);                    // el arte del terreno se baja mientras se mira la portada
     pintarPortada();
@@ -186,6 +190,7 @@ const recibir = {
     ponerBarra();
     $("o-titulo").textContent = D.mision.titulo;
     Altavoz.inicio(D, new Uint8Array(m.terreno || 0));
+    Efectos.empezar(D);
     const ficha = ++fichaMision, datos = D;
     Terreno.cargar(DB.terreno).then(() => {       // la batalla se enseña con el terreno ya pintado
       if (ficha !== fichaMision || datos !== D) return;
@@ -201,7 +206,8 @@ const recibir = {
     anotarEstado(e);
     e.bajas.forEach(([x, y, uid]) => { marcarCaido(x, y, uid); const u = peanas && unidad(uid); if (u) Peana.baja(u, x, y, tAnim); });
     e.chispas.forEach(([x, y, clase]) => chispa(x, y, clase));
-    e.avisos.forEach(([uid, texto]) => avisar(`${info(uid).nombre}: ${texto}`, colores(info(uid).bando)[0]));
+    e.avisos.forEach(([uid, texto, tipo]) => Efectos.callado(tipo) || avisar(`${info(uid).nombre}: ${texto}`, colores(info(uid).bando)[0]));
+    Efectos.estado(e, tAnim, peanas ? (u) => Peana.choque(u, tAnim) : null);
     Altavoz.estado(e, D);
     if (m.pasos) {
       costePaso += (m.ms / m.pasos - costePaso) * (costePaso ? 0.1 : 1);
@@ -210,7 +216,7 @@ const recibir = {
     }
     ponerInstructor();
     if (!encuadrada) encuadrar();
-    if (e.fin && !finVisto) mostrarFin(e.fin);
+    if (e.fin && !finVisto) mostrarFin(e.fin);            // el pliego sale un poco después: antes, el júbilo de los que vencen
     if (elegida !== null && !viva(unidad(elegida))) elegir(null);
     if (grupoElegido && !grupo(grupoElegido)) elegir(null);                  // el grupo ya no existe
     if (varias.length && elegidas().length < varias.length) elegirVarias(varias);   // alguna ha caído o se ha roto
@@ -907,6 +913,7 @@ const venceBando = (bando) => !!estado.fin && (estado.fin.resultado === "victori
 function cuadro(ahora) {
   requestAnimationFrame(cuadro);
   ponerSenal();
+  Efectos.cuadro(lienzo, camara);
   if (!D || !estado || !terreno || ahora - antesCuadro < 1000 / DB.fps - 2) return;
   const t0 = performance.now();
   const dt = Math.min(0.25, (ahora - antesCuadro) / 1000);
@@ -951,6 +958,8 @@ function cuadro(ahora) {
   }
   mundo();
   dibujarVuelo();
+  Efectos.dibujar(ctx, tAnim, z, estado.unidades);
+  mundo();
   dibujarDestellos(ahora);
   dibujarEleccion();
   if (conFiguras || conPeanas) dibujarEstandartes(dpr);
@@ -984,6 +993,20 @@ function avisar(texto, color) {
   caja.append(a);
   while (caja.children.length > DB.aviso.max) caja.firstChild.remove();
   setTimeout(() => a.remove(), DB.aviso.dura_s * 1000);
+}
+
+// Opciones de los efectos (temblor, sangre, seguir la acción) y el pliegue del panel de abajo
+function ponerEfectos() {
+  const a = Efectos.ajustes(), t = Efectos.textos();
+  $("o-efectos-titulo").textContent = t.titulo;
+  $("o-efectos").replaceChildren(...Object.keys(t.opciones).map((clave) => {
+    const b = boton(t.opciones[clave], () => { Efectos.ajustar({ [clave]: !Efectos.ajustes()[clave] }); ponerEfectos(); });
+    b.classList.toggle("activo", !!a[clave]);
+    b.setAttribute("aria-pressed", !!a[clave]);
+    return b;
+  }));
+  $("panel").classList.toggle("plegado", !!a.panel_plegado);
+  $("b-plegar").textContent = a.panel_plegado ? t.desplegar : t.plegar;
 }
 
 function boton(texto, alPulsar, titulo) {
@@ -1028,7 +1051,7 @@ function ponerBarra() {
 function ponerMenu() {
   const M = { "m-campana": "campana", "m-libre": "libre", "m-aleatoria": "aleatoria", "m-opciones": "opciones", "b-titulo": "volver",
     "b-titulo2": "volver", "b-titulo3": "volver", "b-titulo4": "volver", "m-practica": "practica", "b-codice": "codice", "b-libro": "codice",
-    "b-cerrar-codice": "volver", "i-seguir": "continuar", "i-saltar": "saltar", "a-batalla": "batalla", "b-volver": "volver", "b-batalla": "batalla", "b-nueva": "nueva", "b-creditos": "creditos",
+    "b-cerrar-codice": "volver", "i-seguir": "continuar", "i-saltar": "saltar", "a-batalla": "batalla", "b-volver": "volver", "b-batalla": "batalla", "b-nueva": "nueva", "b-creditos": "creditos", "m-creditos": "creditos",
     "b-siguiente": "siguiente", "b-otra": "repetir", "b-campana": "campana", "b-seguir": "seguir" };
   for (const [id, clave] of Object.entries(M)) {
     const b = $(id);
@@ -1311,7 +1334,8 @@ function mostrarFin(fin) {
   // en la campaña aleatoria, al pliego con la que toca; en la práctica, derecho a la lección siguiente
   $("b-siguiente").onclick = () => (otra ? empezarMision({ clase: "leccion", clave: otra.clave }) : salir(fin.siguiente));
   $("b-otra").classList.toggle("principal", !gana);
-  $("fin").hidden = false;
+  const ficha = fichaMision;
+  setTimeout(() => { if (ficha === fichaMision && finVisto) $("fin").hidden = false; }, Efectos.espera_fin() * 1000);
 }
 
 // ---- pantallas: portada (campaña), parte de la misión y batalla ------------------------------
@@ -1733,20 +1757,26 @@ function empezarMision(pedido) {
 
 // Créditos de las grabaciones (creditos.txt, que escribe empaquetar_sonidos.py): se leen al abrir por primera vez
 let creditosLeidos = false;
-function ponerCreditos() {                  // el botón sale solo si muestras.json ha llegado (de ahí vienen sus textos)
-  const t = Altavoz.textos();
-  if (!t) return;
-  $("b-creditos").dataset.texto = t.boton;
-  ponerIcono($("b-creditos"), Iconos.de("menu", "creditos"), t.boton);
+function ponerCreditos() {                  // el autor, el arte, la ayuda y las librerías; el botón, en el título y en Opciones
+  if (!P) return;
+  const t = P.textos.creditos, linea = (nombre, texto, clase = "") => Object.assign(document.createElement(nombre), { textContent: texto, className: clase });
+  for (const id of ["b-creditos", "m-creditos"]) {
+    $(id).dataset.texto = t.boton;
+    ponerIcono($(id), Iconos.de("menu", "creditos"), t.boton);
+    $(id).hidden = false;
+  }
   $("b-cerrar-creditos").textContent = t.cerrar;
-  $("b-creditos").hidden = false;
+  $("titulo-pie").textContent = t.pie;
+  $("creditos-autor").replaceChildren(linea("h2", t.titulo), linea("p", t.autor, "autor"), linea("p", t.direccion),
+    linea("p", t.arte), linea("p", t.ayuda, "discreta"), linea("h3", t.librerias_titulo), ...t.librerias.map((l) => linea("p", l, "libreria")),
+    linea("p", t.pie, "discreta"), linea("h3", t.sonido_titulo));
 }
 function cerrarCreditos() { $("creditos").hidden = true; }
 async function abrirCreditos() {
   const t = Altavoz.textos();
   $("creditos").hidden = false;
   $("creditos").scrollTop = 0;
-  if (creditosLeidos) return;
+  if (creditosLeidos || !t) return;                // sin muestras.json no hay créditos de sonido que leer
   $("creditos-texto").textContent = t.cargando;
   try {
     const r = await fetch(t.fichero);
@@ -1798,7 +1828,7 @@ $("b-otra").onclick = reiniciar;
 $("b-seguir").onclick = () => { $("fin").hidden = true; };
 $("b-salir").onclick = () => salir();
 $("b-campana").onclick = () => salir();
-$("b-creditos").onclick = abrirCreditos;
+$("b-creditos").onclick = $("m-creditos").onclick = abrirCreditos;
 $("b-cerrar-creditos").onclick = cerrarCreditos;
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("creditos").hidden) cerrarCreditos(); });
 $("b-volver").onclick = () => pantalla(misionVista && misionVista.libre ? "titulo" : "portada");
@@ -1821,6 +1851,7 @@ addEventListener("resize", () => { if (pantallaActual === "titulo" && P) pintarT
 $("b-batalla").onclick = () => misionVista && empezarMision({ clase: "mision", nombre: misionVista.nombre, campana: misionVista.libre ? "" : P.elegida });
 $("b-nueva").onclick = () => { if (confirm(P.textos.borrar)) { borrarCampana(); trasPortada = "opciones"; pedirPortada(); } };
 $("b-soltar").onclick = () => elegir(null);
+$("b-plegar").onclick = () => { Efectos.ajustar({ panel_plegado: !Efectos.ajustes().panel_plegado }); ponerEfectos(); };
 document.addEventListener("visibilitychange", () => D && document.hidden && ponerPausa(true));
 
 // Sonido: sí/no en la barra y, al lado, los volúmenes de música y efectos (se guardan en el navegador)

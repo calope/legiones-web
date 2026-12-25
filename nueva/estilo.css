@@ -290,3 +290,41 @@ button.ico { display: inline-flex; align-items: center; justify-content: center;
 .cficha li::before { content: attr(data-marca); position: absolute; left: 2px; font-weight: 700; }
 .cficha li.mas::before { color: #3d7a2a; }
 .cficha li.menos::before { color: #a3301f; }
+
+/* Efectos de batalla (js/efectos.js): avisos tácticos con icono, el pregón de la tropa que se rompe y el panel plegable */
+.aviso.tactico { display: flex; align-items: center; gap: 6px; padding: 3px 9px 3px 6px; font-weight: 600; border: 1px solid rgba(240, 220, 160, 0.55); }
+.aviso.tactico .icono { flex: none; width: 18px; height: 18px; color: #f6e7b4; }
+#pregon { position: fixed; left: 50%; top: 31%; z-index: 4; width: max-content; max-width: 94vw; text-wrap: balance; padding: 7px 18px 8px; pointer-events: none; text-align: center;
+  font-family: var(--letra); font-size: clamp(19px, 5.6vw, 34px); line-height: 1.15; color: var(--pergamino); letter-spacing: 0.03em;
+  text-shadow: 0 2px 0 #1c1611, 0 0 12px rgba(0, 0, 0, 0.85); border-top: 2px solid var(--oro); border-bottom: 2px solid var(--oro);
+  background: linear-gradient(90deg, rgba(28, 22, 17, 0), rgba(28, 22, 17, 0.78) 18%, rgba(28, 22, 17, 0.78) 82%, rgba(28, 22, 17, 0));
+  transform: translate(-50%, -50%); animation: pregon 2.2s ease-out both; }
+#pregon.propio { border-color: #c0432f; color: #ffd9c9; }
+@keyframes pregon { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -62%) scale(1); } }
+#campo { will-change: transform; }
+#b-plegar { display: none; }
+@media (max-width: 899px) {
+  /* móvil: el panel ocupa menos. Las órdenes, el grupo y las formaciones van en una sola fila que se desliza;
+     la ayuda solo sale si no hay nada elegido, y con «Plegar» quedan solo la tira de tropas y la ficha */
+  #panel { padding: 4px 5px 5px; gap: 4px; }
+  #b-plegar { display: block; position: absolute; right: 6px; top: -25px; min-height: 24px; padding: 2px 9px; font-size: 11px;
+    border-radius: 6px 6px 0 0; border-bottom: none; }
+  #acciones { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px 10px; }
+  #acciones::-webkit-scrollbar { display: none; }
+  #acciones .seccion { flex: none; max-width: none; overflow: visible; }
+  #f-retrato { width: 50px; height: 50px; }
+  #ficha:not([hidden]) ~ #ayuda { display: none; }
+  #panel.plegado #acciones, #panel.plegado #ayuda, #panel.plegado #f-barras { display: none; }
+  #panel.plegado #f-retrato { width: 34px; height: 34px; }
+}
+
+/* Créditos: el autor arriba; pie de la pantalla de título */
+#creditos-autor { text-align: center; margin: 0 0 10px; }
+#creditos-autor h2 { margin: 0; font-family: var(--letra); font-size: 26px; letter-spacing: 0.18em; }
+#creditos-autor h3 { margin: 12px 0 4px; font-family: var(--letra); font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; }
+#creditos-autor p { margin: 2px 0; font-size: 14px; }
+#creditos-autor p.autor { font-family: var(--letra); font-size: 17px; margin-bottom: 8px; }
+#creditos-autor p.discreta { font-size: 12px; opacity: 0.75; margin-top: 6px; }
+#creditos-autor p.libreria { font-size: 12px; overflow-wrap: anywhere; }
+#titulo-pie { margin: 6px 0 0; font-size: 11px; color: var(--pergamino); opacity: 0.8; text-shadow: 0 1px 4px #000; }
