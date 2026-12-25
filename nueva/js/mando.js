@@ -1120,7 +1120,7 @@ function ponerBarras(valores) {
 
 const ordenar = (orden, uid = elegida) => uid !== null && mandar("orden", { unidad: uid, orden });
 // Un botón de orden: la manda o, si lleva `gesto`, empieza el trazo de una obra (js/obras.js)
-const pulsar = (o) => (o.gesto ? Obras.trazar(o.gesto, elegida) : ordenar(o.orden));
+const pulsar = (o) => (o.gesto ? (Obras.trazar(o.gesto, elegida), ponerPanel()) : ordenar(o.orden));
 
 // Los botones de orden salen de la configuración (mando.botones): qué hay que saber, rótulo, orden, tecla e icono
 const botonFormacion = (n, grupo, alPulsar, titulo) => Object.assign(
@@ -1271,7 +1271,7 @@ function ponerPanel() {
     $("f-formaciones").replaceChildren(...(propias && i.ordenes.includes("formar") ? i.formaciones : [])
       .map((n) => botonFormacion(n, "formaciones", () => ordenar(["formar", n]))));
     $("f-ordenes").replaceChildren(...D.mando.botones.filter((o) => propias && i.ordenes.includes(o.sabe))
-      .map((o) => botonIcono(o.icono, o.texto, () => pulsar(o), tituloTecla(o.texto, o.tecla))));
+      .map((o) => Object.assign(botonIcono(o.icono, o.texto, () => pulsar(o), tituloTecla(o.texto, o.tecla)), { value: o.gesto || "" })));
     if (propias && suyo) $("f-grupo").append(botonIcono(Iconos.de("grupos", "sacar"), poner(D.mando.grupos.sacar, suyo), () => mandar("mandar", { orden: ["quitar", u.id] })));
   }
   $("f-nombre").textContent = i.nombre;
@@ -1286,6 +1286,8 @@ function ponerPanel() {
   ponerBarras({ hombres: [u.hombres / i.n, `${u.hombres}/${i.n}`], moral: [moral, `${Math.max(0, u.moral)}/${i.moral}`], orden: [orden, `${Math.round(orden * 100)}%`] });
   const hacia = u.maniobra && u.maniobra[0] === "formar" ? u.maniobra[2] : u.formacion;
   for (const b of $("f-formaciones").children) b.classList.toggle("activo", b.value === hacia);
+  const traza = Obras.gesto();                              // «Fortificar» o «Foso» encendido mientras se traza
+  for (const b of $("f-ordenes").children) b.classList.toggle("activo", !!b.value && !!traza && traza.clase === b.value && traza.uid === u.id);
 }
 
 // ---- objetivos y final de la misión ----------------------------------------------------------
