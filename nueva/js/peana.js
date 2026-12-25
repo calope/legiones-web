@@ -1,7 +1,8 @@
 // Estilo «peana»: la tropa es una pieza, como un soldado de plomo, pero una pieza que no miente: la
 // peana pintada del color del bando toma la forma que tienen de verdad sus soldados en la lógica y,
 // encima, van unas pocas figuras grandes a tinta y acuarela (js/plomo.js). La fuerza es el número de
-// figuras: se pierde una, desde atrás, por cada parte de bajas, y queda tumbada detrás.
+// figuras: se pierde una, desde atrás, por cada parte de bajas, y queda tumbada detrás. Si es de las
+// que caen heridas (la lógica cuenta `heridos_n`), se levanta al rato, vendada, y se retira cojeando.
 //
 //   bloque    el contorno de los soldados, por rebanadas: se curva al girar, se estira, se aprieta.
 //             Si se abren huecos se agrieta, y si los soldados se separan en grupos se parte en
@@ -21,7 +22,7 @@ const Peana = (() => {
   const NORMAL = [[0, -1], [1, 0], [0, 1], [-1, 0]];      // frente, derecha, cola, izquierda (m de la tropa: y hacia la cola)
   let C = null, B = null, BARRA = null, E = null, PL = null;        // dibujo.peana, su base, la barra de fuerza y lo que presta mando.js
   let hojas = [], texturas = null, cargando = null;
-  let caidos = [];                                       // {x0, y0, x, y, giro, f, s, t0}
+  let caidos = [];                                       // {x0, y0, x, y, giro, f, s, t0, herido}
   const sale = { f: null, k: 0, ox: 0, oy: 0 };
 
   function azar(a, b) {                                  // dos números repetibles en [-1, 1)
@@ -64,7 +65,7 @@ const Peana = (() => {
       rx: u.pos[0], ry: u.pos[1], clave: "", tForma: -99, sObj: 0, partida: false, enFila: false, veces: 0, fijaEscala: 0,
       golpe: new Float32Array(n).fill(-99), recibe: new Float32Array(n).fill(-99),
       fase: [], ritmo: [], reposo: [], variante: [], sorteo: [],
-      techo: false, tTecho: -99, tRota: -99, mueve: false, tPara: -99, puntas: false, piezas: [],
+      techo: false, tTecho: -99, tRota: -99, mueve: false, tPara: -99, puntas: false, piezas: [], heridas: 0,
     };
     // sus variantes: las de su bando si las hay; si no, las que no son de ninguno (o todas)
     const pinta = PL.tipos[tipo].variantes, todas = pinta.map((_, k) => k), de = (bando) => todas.filter((k) => pinta[k].bando === bando);
@@ -176,7 +177,9 @@ const Peana = (() => {
       asentar(p, nueva);
       p.lejos = z * p.s < C.figura_px;
       v.nivel = p.lejos ? "lejos" : "cerca"; v.suelta = false;
-      for (let j = n; j < antes; j++) cae(u, p, j, t);
+      // de las figuras perdidas, las que tocan a los heridos (en la misma parte que entre los hombres caídos)
+      const caidas = i.n - u.hombres, deben = caidas > 0 ? Math.round(((p.total - n) * (u.heridos_n || 0)) / caidas) : 0;
+      for (let j = n; j < antes; j++) cae(u, p, j, t, p.heridas < deben && ++p.heridas > 0);
     }
   }
 
@@ -231,7 +234,7 @@ const Peana = (() => {
       viejas.forEach((pz, q) => { const e = Math.hypot(pz.cx - centros[k][0], pz.cy - centros[k][1]); if (e < d) { d = e; mejor = q; } });
       const pz = mejor >= 0 ? viejas.splice(mejor, 1)[0] : piezaNueva("b");
       pz.peso = pesos[k];
-      rebanar(u, p, pz, grandes[k], f.separa, lejos && p.modo === "dispersa");
+      rebanar(u, p, pz, grandes[k], f.separa, lejos && p.modo === "dispersa", f.cuna ? Fo.tramo_cuna_m : Fo.tramo_m);
       piezas.push(pz);
     }
     p.piezas = piezas;
@@ -256,15 +259,16 @@ const Peana = (() => {
   const media = (lista) => lista.reduce((a, b) => a + b, 0) / lista.length;
 
   // El contorno de un grupo: se corta en rebanadas a lo largo de su lado mayor y en cada una se mira
-  // hasta dónde llegan los soldados. Así la peana se curva, se estira o se aprieta como ellos.
-  function rebanar(u, p, pz, g, separa, corto) {
+  // hasta dónde llegan los soldados. Así la peana se curva, se estira o se aprieta como ellos. La cuña,
+  // en rebanadas más finas (`tramo_cuna_m`): que se vea la punta y los lados escalonados.
+  function rebanar(u, p, pz, g, separa, corto, tramo) {
     const Fo = C.forma, m = C.margen_m * (u.rota ? Fo.margen_roto : corto ? Fo.margen_lejos : 1), [wmin, hmin] = C.minimo_m;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const f of g) { x0 = Math.min(x0, f.lx); x1 = Math.max(x1, f.lx); y0 = Math.min(y0, f.ly); y1 = Math.max(y1, f.ly); }
     const W = x1 - x0, H = y1 - y0;
     pz.hondo = pz.hondo ? H * Fo.eje > W : H > W * Fo.eje;       // a lo ancho, salvo que sea claramente más honda que ancha
     const hondo = pz.hondo, d0 = hondo ? y0 : x0, largo = Math.max(0.01, hondo ? H : W);
-    const K = entre(Math.round(largo / Fo.tramo_m), 1, Math.min(Fo.tramos_max, Math.max(1, Math.floor(g.length / Fo.por_tramo))));
+    const K = entre(Math.round(largo / tramo), 1, Math.min(Fo.tramos_max, Math.max(1, Math.floor(g.length / Fo.por_tramo))));
     const lo = new Array(K).fill(Infinity), hi = new Array(K).fill(-Infinity);
     for (const f of g) {
       const a = hondo ? f.ly : f.lx, b = hondo ? f.lx : f.ly, k = Math.min(K - 1, Math.floor(((a - d0) / largo) * K));
@@ -452,7 +456,7 @@ const Peana = (() => {
   }
 
   // La figura que se pierde cae donde estaba y queda tumbada detrás de la tropa, apartada de la línea
-  function cae(u, p, j, t) {
+  function cae(u, p, j, t, herido) {
     const K = C.caido, [ra, rb] = azar(u.id * 53 + j, Math.floor(t * 10));
     let x = p.wx[j], y = p.wy[j];
     if (p.modo === "bloque") {
@@ -460,7 +464,8 @@ const Peana = (() => {
       const [dx, dy] = aMundo(p, p.a, ra * (p.sol[1] + p.sol[3]) * 0.45, p.sol[2] + C.margen_m + atras + p.s * 0.5);
       x = p.cx + dx; y = p.cy + dy;
     } else if (p.modo !== "rota") { x += ra * K.detras_m[1]; y += rb * K.detras_m[1]; }
-    caidos.push({ x0: p.wx[j], y0: p.wy[j], x, y, giro: p.wa[j] + (ra * K.giro * PI) / 180, v: p.variante[j], tipo: p.tipo, s: p.s, t0: t });
+    caidos.push({ x0: p.wx[j], y0: p.wy[j], x, y, giro: p.wa[j] + (ra * K.giro * PI) / 180, v: p.variante[j], tipo: p.tipo, s: p.s, t0: t,
+                  herido, rumbo: p.a + PI });                 // el herido se retira hacia la cola de su tropa
     if (caidos.length > K.max) caidos.shift();
   }
 
@@ -671,6 +676,12 @@ const Peana = (() => {
     for (let i = caidos.length - 1; i >= 0; i--) {
       const c = caidos[i], hoja = hojaPara(lente.k * c.s), f = hoja.fichas[c.tipo][c.v].caer, k = Math.floor((t - c.t0) * fps), borde = 3 * c.s * lente.k;
       if (k < 0) { caidos.splice(i, 1); continue; }
+      const levanta = c.herido ? t - c.t0 - f.n / fps - K.herido.levanta_s : -1;
+      if (levanta >= 0) {                                 // el herido: se levanta, vendado, y se va cojeando
+        if (enSuelo) continue;
+        if (!herido(g, lente, c, hoja, f, levanta, ancho, alto, borde)) caidos.splice(i, 1);
+        continue;
+      }
       if ((k >= f.n) !== enSuelo) continue;
       const q = enSuelo ? 1 : (t - c.t0) * fps / f.n, x = c.x0 + (c.x - c.x0) * q, y = c.y0 + (c.y - c.y0) * q;
       const px = lente.tx + x * lente.k, py = lente.ty - y * lente.k;
@@ -681,6 +692,25 @@ const Peana = (() => {
       g.drawImage(hoja.lienzo, celda.x, celda.y, celda.w, celda.h, celda.mx * c.s, celda.my * c.s, celda.mw * c.s, celda.mh * c.s);
     }
     g.globalAlpha = 1;
+  }
+
+  // El herido ya en el suelo `dt` s después de su espera: se incorpora (la caída al revés) y se retira
+  // cojeando hacia la cola de su tropa mientras se desvanece. Devuelve false cuando ya no se ve.
+  function herido(g, lente, c, hoja, f, dt, ancho, alto, borde) {
+    const H = C.caido.herido, fps = C.anim_fps, sube = f.n / fps;
+    if (dt > sube + H.retira_s) return false;
+    const fichas = hoja.fichas[c.tipo][c.v], anda = Math.max(0, dt - sube) / H.retira_s;
+    const x = c.x + Math.sin(c.rumbo) * H.retira_m * anda, y = c.y + Math.cos(c.rumbo) * H.retira_m * anda;
+    const px = lente.tx + x * lente.k, py = lente.ty - y * lente.k;
+    if (px < -borde || py < -borde || px > ancho + borde || py > alto + borde) return true;
+    const cojea = fichaDe({ tipo: c.tipo }, fichas, "cojear");
+    const celda = dt < sube ? f.luces[0][Math.max(0, f.n - 1 - Math.floor(dt * fps))] : cojea.luces[0][Math.floor(dt * fps * H.ritmo) % cojea.n];
+    g.globalAlpha = H.alfa * (1 - Math.max(0, (anda - H.funde_desde) / (1 - H.funde_desde)));
+    enPieza(g, lente, x, y, dt < sube ? c.giro : c.rumbo);
+    g.drawImage(hoja.lienzo, celda.x, celda.y, celda.w, celda.h, celda.mx * c.s, celda.my * c.s, celda.mw * c.s, celda.mh * c.s);
+    if (dt >= sube) { const d = hoja.venda; g.drawImage(hoja.lienzo, d.x, d.y, d.w, d.h, d.mx * c.s, d.my * c.s, d.mw * c.s, d.mh * c.s); }
+    g.globalAlpha = 1;
+    return true;
   }
 
   // ---- tocar y elegir: el área de la tropa es su peana -------------------------------------------

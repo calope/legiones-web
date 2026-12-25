@@ -212,7 +212,7 @@ const recibir = {
     tomarSoldados(e, new Float32Array(m.soldados));
     anotarEstado(e);
     Obras.estado(e, tAnim);
-    e.bajas.forEach(([x, y, uid]) => { marcarCaido(x, y, uid); const u = peanas && unidad(uid); if (u) Peana.baja(u, x, y, tAnim); });
+    e.bajas.forEach(([x, y, uid, herido]) => { marcarCaido(x, y, uid, herido); const u = peanas && unidad(uid); if (u) Peana.baja(u, x, y, tAnim); });
     e.chispas.forEach(([x, y, clase]) => chispa(x, y, clase));
     e.avisos.forEach(([uid, texto, tipo]) => Efectos.callado(tipo) || avisar(`${info(uid).nombre}: ${texto}`, colores(info(uid).bando)[0]));
     Efectos.estado(e, tAnim, peanas ? (u) => Peana.choque(u, tAnim) : null);
@@ -288,15 +288,17 @@ function pintarTerreno(celdas, alturas) {
   ctxMarcas.lineCap = "round";
 }
 
-function marcarCaido(x, y, uid) {
+// El que cae: una raya en la capa de marcas y, de cerca, una figura tumbada. El herido no se queda en el
+// campo (se retira): solo deja una raya más clara (`herido_marca`).
+function marcarCaido(x, y, uid, herido = 0) {
   const [a] = azar(x * 100, y * 100), k = V.tamanos.cadaver, ang = a * PI;
-  if (hojas && D.unidades[uid]) {                  // de cerca, una figura tumbada (de las de su tropa)
+  if (hojas && D.unidades[uid] && !herido) {       // de cerca, una figura tumbada (de las de su tropa)
     const piezas = hojas.cerca.caidos[claveFigura(info(uid))];
     caidos.push({ x, y, giro: ang, pieza: piezas[caidos.length % piezas.length] });
     if (caidos.length > DB.figuras.caido.max) caidos.shift();
   }
-  ctxMarcas.strokeStyle = V.cadaver;
-  ctxMarcas.lineWidth = DB.cadaver_grosor;
+  ctxMarcas.strokeStyle = herido ? DB.herido_marca.color : V.cadaver;
+  ctxMarcas.lineWidth = DB.cadaver_grosor * (herido ? DB.herido_marca.grosor : 1);
   ctxMarcas.beginPath();
   ctxMarcas.moveTo(x - k * Math.cos(ang), y - k * Math.sin(ang));
   ctxMarcas.lineTo(x + k * Math.cos(ang), y + k * Math.sin(ang));
@@ -1333,11 +1335,12 @@ function mostrarFin(fin) {
   const propias = fin.informe.reduce((a, l) => a + l.inicio - l.hombres, 0);
   const enemigas = Object.entries(D.unidades).filter(([uid]) => !mia(Number(uid)))
     .reduce((a, [uid, i]) => a + (unidad(Number(uid)) ? i.n - unidad(Number(uid)).hombres : 0), 0);
-  $("fin-resumen").textContent = poner(t.resumen, { propias, enemigas, reloj: reloj(estado.paso / D.pasos_por_segundo) });
+  const heridos = fin.informe.reduce((a, l) => a + (l.heridos || 0), 0);
+  $("fin-resumen").textContent = poner(t.resumen, { propias, heridos, enemigas, reloj: reloj(estado.paso / D.pasos_por_segundo) });
   $("fin-tropas").replaceChildren(...fin.informe.map((l) => {
     const tr = document.createElement("tr");
     tr.className = l.estado;
-    [l.nombre, `${l.hombres}/${l.inicio}`, l.estado_texto, l.grado].forEach((texto) => {
+    [l.nombre, `${l.hombres}/${l.inicio}`, l.heridos ? poner(l.heridos === 1 ? t.heridos.uno : t.heridos.varios, { n: l.heridos }) : "", l.estado_texto, l.grado].forEach((texto) => {
       tr.append(Object.assign(document.createElement("td"), { textContent: texto }));
     });
     return tr;
