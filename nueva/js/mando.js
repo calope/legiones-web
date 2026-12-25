@@ -7,7 +7,8 @@
 const $ = (id) => document.getElementById(id);
 const lienzo = $("campo");
 const ctx = lienzo.getContext("2d");
-const obrero = new Worker("js/obrero.js");
+const VERSION = new URL(document.currentScript.src).search;    // «?v=…» que pone el despliegue: el obrero y el paquete, de la misma
+const obrero = new Worker(`js/obrero.js${VERSION}`);
 const PI = Math.PI;
 const SOLDADO = 5, VUELO = 9;                       // columnas de las tablas del puente
 const GIRO_PAPEL = [0, -PI / 2, PI / 2, PI, 0];     // hacia dónde mira cada papel bajo techo
@@ -1966,12 +1967,13 @@ lienzo.addEventListener("pointerdown", (e) => {
   lienzo.setPointerCapture(e.pointerId);
   dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
   const uno = dedos.size === 1;
-  arrastre = { x0: e.clientX, y0: e.clientY, movido: !uno, pinza: uno ? null : centroDedos(),
-               recuadro: uno && (modoVarias || e.shiftKey), larga: false, sumar: e.shiftKey };
+  const obra = uno && !!estado && Obras.apoya(...aMundo(e.clientX, e.clientY), elegidas());   // el dedo traza la obra
+  arrastre = { x0: e.clientX, y0: e.clientY, movido: !uno, pinza: uno ? null : centroDedos(), obra,
+               recuadro: uno && !obra && (modoVarias || e.shiftKey), larga: false, sumar: e.shiftKey };
   recuadro = null;
   clearTimeout(pulsacion);
   const a = arrastre;
-  if (uno && D) pulsacion = setTimeout(() => mantenida(a), DB.toque.mantener_ms);
+  if (uno && D && !obra) pulsacion = setTimeout(() => mantenida(a), DB.toque.mantener_ms);
 });
 // La tropa bajo el dedo o el ratón: si es enemiga se ven sus radios de acción
 function mirarBajo(e) {
@@ -1985,6 +1987,7 @@ lienzo.addEventListener("pointermove", (e) => {
   const dedo = dedos.get(e.pointerId);
   if (!dedo || !arrastre || !D) return;
   if (dedos.size === 1) {
+    if (arrastre.obra) { Obras.arrastra(...aMundo(e.clientX, e.clientY)); return; }
     if (!arrastre.movido && Math.hypot(e.clientX - arrastre.x0, e.clientY - arrastre.y0) < DB.toque.arrastre_px) return;
     arrastre.movido = true;
     clearTimeout(pulsacion);
@@ -2011,7 +2014,8 @@ const soltar = (e) => {
     recuadro = null;
     return;
   }
-  if (recuadro && e.type === "pointerup") elegirRecuadro(recuadro, arrastre.sumar);
+  if (arrastre.obra) { if (e.type === "pointerup") Obras.suelta(...aMundo(e.clientX, e.clientY)); }
+  else if (recuadro && e.type === "pointerup") elegirRecuadro(recuadro, arrastre.sumar);
   else if (!arrastre.movido && !arrastre.larga && e.type === "pointerup") tocar(...aMundo(e.clientX, e.clientY));
   arrastre = recuadro = null;
 };

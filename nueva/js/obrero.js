@@ -37,7 +37,7 @@ function sacar(proxy) {
 
 async function arrancar() {
   decir("carga", { texto: "Bajando el paquete del juego…" });
-  const registros = await (await fetch(new URL("../paquete.json", self.location))).json();
+  const registros = await (await fetch(new URL(`../paquete.json${self.location.search}`, self.location))).json();
   const ficheros = new Map(registros);
   const arranque = JSON.parse(ficheros.get("arranque.json"));
   decir("carga", { texto: "Cargando Python (Pyodide)…" });

@@ -1,6 +1,6 @@
 // Fortificaciones y máquinas de guerra sobre el campo: empalizadas (estaca a estaca), fosos, puertas, la
 // obra a medio hacer, el fuego, lo que queda al caer, los hoyos de los pedruscos y las piezas de escorpiones
-// y onagros; y el gesto de «Fortificar» (dos toques: dónde empieza y dónde acaba la obra).
+// y onagros; y el gesto de «Fortificar» (arrastrar el dedo de punta a punta, o dos toques: dónde empieza y dónde acaba).
 //
 // La lógica manda los tramos en cada estado en que cambian (`obras`, de obras.py) y los pedruscos que caen
 // (`hoyos`); aquí solo se dibuja. Todo se pinta en metros, con la y hacia arriba, a tinta y aguada como las
@@ -212,7 +212,19 @@ const Obras = (() => {
     g.beginPath(); g.arc(x, y, T.punto_m, 0, 2 * PI); g.fill();
     g.setLineDash(T.raya_px.map((v) => v / z));
     for (const r of [corta, larga]) { g.beginPath(); g.arc(x, y, r, 0, 2 * PI); g.stroke(); }
-    g.setLineDash([]); g.globalAlpha = 1;
+    g.setLineDash([]);
+    if (gesto.b) {                                   // arrastrando: la obra tal como saldría, y sus metros
+      const [bx, by] = gesto.b, m = Math.hypot(bx - x, by - y), vale = m >= corta && m <= larga;
+      g.strokeStyle = g.fillStyle = vale ? T.color : T.mal; g.lineWidth = T.obra_px / z;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(bx, by); g.stroke();
+      g.beginPath(); g.arc(bx, by, T.punto_m, 0, 2 * PI); g.fill();
+      g.save(); g.translate(bx, by); g.scale(1 / z, -1 / z);          // el rótulo, derecho y a tamaño de pantalla
+      g.font = T.letra; g.textAlign = "center"; g.lineWidth = T.borde_px; g.strokeStyle = T.fondo;
+      const texto = T.metros.replace("{m}", Math.round(m));
+      g.strokeText(texto, 0, -T.rotulo_px); g.fillText(texto, 0, -T.rotulo_px);
+      g.restore();
+    }
+    g.globalAlpha = 1;
   }
 
   // ---- el gesto: botón, primer toque (dónde empieza) y segundo (dónde acaba) ----
@@ -223,6 +235,33 @@ const Obras = (() => {
     if (uid === null || (gesto && gesto.clase === clase && gesto.uid === uid)) { gesto = null; return; }
     gesto = { clase, uid, a: null, desde: ahora };
     E.avisar(T.primero.replace("{clase}", T.clases[clase]), C.trazo.aviso);
+  }
+
+  // El dedo con el trazo en marcha: al apoyarlo empieza la obra (o, si ya hay principio, es su final);
+  // arrastrando se ve cómo saldría; al soltar se manda. Si apenas se movió, fue un toque: queda el principio
+  // puesto y se espera el segundo. Devuelve si se queda el dedo (y entonces no hay recuadro ni se mueve el mapa).
+  function apoya(x, y, elegidas) {
+    if (!gesto || elegidas.length !== 1 || elegidas[0] !== gesto.uid) return false;
+    gesto.nuevo = !gesto.a;
+    if (gesto.nuevo) gesto.a = [x, y];
+    gesto.b = gesto.nuevo ? null : [x, y];
+    return true;
+  }
+  function arrastra(x, y) {
+    if (!gesto || !gesto.a) return;
+    if (gesto.b || Math.hypot(x - gesto.a[0], y - gesto.a[1]) >= D.mando.fortificar.doble_m) gesto.b = [x, y];
+  }
+  function suelta(x, y) {
+    const T = D.mando.fortificar, ahora = performance.now();
+    if (!gesto || !gesto.a) return;
+    const lejos = Math.hypot(x - gesto.a[0], y - gesto.a[1]) >= T.doble_m;
+    if (!lejos && (gesto.nuevo || ahora - gesto.desde < T.doble_ms)) {      // un toque (o el segundo de un doble toque)
+      gesto.b = null;
+      if (gesto.nuevo) { gesto.desde = ahora; E.avisar(T.segundo.replace("{corta}", D.obras.largo_m[0]).replace("{larga}", D.obras.largo_m[1]), C.trazo.aviso); }
+      return;
+    }
+    E.ordenar(["fortificar", gesto.clase, gesto.a, [x, y]], gesto.uid);
+    gesto = null;
   }
 
   // Un toque en el campo. Devuelve si se lo queda (y entonces no elige ni mueve tropas).
@@ -254,5 +293,5 @@ const Obras = (() => {
     return Math.hypot(x - t.de[0] - ex * s, y - t.de[1] - ey * s);
   }
 
-  return { inicio, estado, suelo, encima, trazar, toque, tramos: () => tramos, gesto: () => gesto };
+  return { inicio, estado, suelo, encima, trazar, toque, apoya, arrastra, suelta, tramos: () => tramos, gesto: () => gesto };
 })();
