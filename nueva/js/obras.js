@@ -193,8 +193,10 @@ const Obras = (() => {
   // ---- el gesto: botón, primer toque (dónde empieza) y segundo (dónde acaba) ----
   function trazar(clase, uid) {
     const T = D.mando.fortificar;
+    const ahora = performance.now();
+    if (gesto && gesto.clase === clase && gesto.uid === uid && ahora - gesto.desde < T.doble_ms) return;   // doble toque
     if (uid === null || (gesto && gesto.clase === clase && gesto.uid === uid)) { gesto = null; return; }
-    gesto = { clase, uid, a: null };
+    gesto = { clase, uid, a: null, desde: ahora };
     E.avisar(T.primero.replace("{clase}", T.clases[clase]), C.trazo.aviso);
   }
 
@@ -202,8 +204,10 @@ const Obras = (() => {
   function toque(x, y, tropa, elegidas) {
     const T = D.mando.fortificar;
     if (gesto && elegidas.length === 1 && elegidas[0] === gesto.uid) {
+      const ahora = performance.now();
+      if (gesto.a && ahora - gesto.desde < T.doble_ms && Math.hypot(x - gesto.a[0], y - gesto.a[1]) < T.doble_m) return true;
       if (!gesto.a) {
-        gesto.a = [x, y];
+        gesto.a = [x, y]; gesto.desde = ahora;
         E.avisar(T.segundo.replace("{corta}", D.obras.largo_m[0]).replace("{larga}", D.obras.largo_m[1]), C.trazo.aviso);
         return true;
       }
