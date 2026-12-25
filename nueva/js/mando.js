@@ -709,12 +709,19 @@ function dibujarVuelo() {
     }
     const k = Math.max(0, Math.min(1, (pasoVisto - salida) / Math.max(1, llegada - salida)));
     const lejos = Math.hypot(dx - ox, dy - oy);
-    const alto = (q) => (curvo ? cp.altura_curvo * lejos * 4 * q * (1 - q) : 0);
+    const sube = curvo ? cp.altura_curvo : cp.altura_tenso;   // los tensos (pila, dardos) también se levantan, poco
+    const alto = (q) => sube * lejos * 4 * q * (1 - q);
     const sx = ox + (dx - ox) * k, sy = oy + (dy - oy) * k, ay = sy + alto(k);
     const forma = cp[D.clases[clase]];
-    if (curvo) {
-      ctx.fillStyle = cp.sombra; ctx.globalAlpha = 0.5;
+    if (curvo || forma.forma === "punto") {          // la sombra en el suelo: un punto…
+      ctx.fillStyle = cp.sombra; ctx.globalAlpha = cp.sombra_alfa;
       ctx.beginPath(); ctx.arc(sx, sy, DB.min_px.proyectil / z, 0, 2 * PI); ctx.fill();
+      ctx.globalAlpha = 1;
+    } else {                                         // …o, la de un pilum o un dardo, una raya a ras de suelo
+      const ux = dx - ox, uy = dy - oy, m = Math.hypot(ux, uy) || 1, l = forma.largo * (pp ? pp.largo : 1);
+      ctx.strokeStyle = cp.sombra; ctx.globalAlpha = cp.sombra_alfa; ctx.lineCap = "round";
+      ctx.lineWidth = Math.max(DB.min_px.proyectil, forma.grosor) / z;
+      ctx.beginPath(); ctx.moveTo(sx - (ux / m) * l, sy - (uy / m) * l); ctx.lineTo(sx, sy); ctx.stroke();
       ctx.globalAlpha = 1;
     }
     if (forma.forma === "punto") {
@@ -1331,8 +1338,11 @@ function mostrarFin(fin) {
   if (leccion && gana) marcarLeccion(leccion);
   const otra = leccion ? P.lecciones[P.lecciones.findIndex((l) => l.clave === leccion) + 1] : null;
   if (leccion && gana) { $("fin-titulo").textContent = tp.aprendida; $("fin-texto").textContent = ""; }
-  // el botón de volver dice a dónde vuelve: a la práctica o a la campaña
-  ponerIcono($("b-campana"), Iconos.de("menu", leccion ? "practica" : "campana"), leccion ? tp.titulo : $("b-campana").dataset.texto);
+  // el botón de volver dice a dónde vuelve: práctica, pliego aleatorio, menú (batalla libre) o campaña
+  const clase = pedidoActual.clase, vuelta = leccion ? ["practica", tp.titulo]
+    : clase === "aleatoria" || clase === "etapa" ? ["aleatoria", $("m-aleatoria").dataset.texto]
+    : D.mision.libre ? ["volver", $("b-titulo").dataset.texto] : ["campana", $("b-campana").dataset.texto];
+  ponerIcono($("b-campana"), Iconos.de("menu", vuelta[0]), vuelta[1]);
   $("fin-resumen").hidden = $("fin-tropas").hidden = !!leccion;
   const ta = t.aleatoria, notaEtapa = !gana ? ta.nota_pierde : quedan ? ta.nota_gana : ta.nota_ultima;
   const nota = leccion ? tp.nota : etapa ? notaEtapa : D.mision.libre ? t.nota_libre : !gana ? t.nota_pierde : fin.cambia ? t.nota_gana : t.nota_repite;
