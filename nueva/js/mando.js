@@ -208,6 +208,7 @@ const recibir = {
       medidas.push([performance.now(), e.paso]);
       while (medidas.length > 2 && medidas[0][0] < performance.now() - 3000) medidas.shift();
     }
+    ponerInstructor();
     if (!encuadrada) encuadrar();
     if (e.fin && !finVisto) mostrarFin(e.fin);
     if (elegida !== null && !viva(unidad(elegida))) elegir(null);
@@ -317,13 +318,15 @@ ajustarLienzo();
 function encuadrar() {
   const vivas = estado.unidades.filter(viva);
   if (!vivas.length) return;
-  const xs = vivas.map((u) => u.pos[0]), ys = vivas.map((u) => u.pos[1]);
+  const sitios = [...vivas.map((u) => u.pos), ...(estado.leccion ? estado.leccion.puntos : [])];   // y lo que señalará el instructor
+  const xs = sitios.map((p) => p[0]), ys = sitios.map((p) => p[1]);
   const g = DB.encuadre.margen_m;
   const [x0, x1, y0, y1] = [Math.min(...xs) - g, Math.max(...xs) + g, Math.min(...ys) - g, Math.max(...ys) + g];
-  const alto = innerHeight - $("barra").offsetHeight - (innerWidth < 900 ? $("panel").offsetHeight : 0);
+  const arriba = $("barra").offsetHeight + $("instructor").offsetHeight;        // el instructor de la práctica también tapa
+  const alto = innerHeight - arriba - (innerWidth < 900 ? $("panel").offsetHeight : 0);
   const z = Math.min(innerWidth / (x1 - x0), alto / (y1 - y0));
   camara.z = Math.max(DB.encuadre.zoom_min, Math.min(DB.encuadre.zoom_max, z));
-  const corrido = innerWidth < 900 ? ($("panel").offsetHeight - $("barra").offsetHeight) / 2 / camara.z : 0;
+  const corrido = innerWidth < 900 ? ($("panel").offsetHeight - arriba) / 2 / camara.z : 0;
   camara.x = (x0 + x1) / 2;
   camara.y = (y0 + y1) / 2 - corrido;
   encuadrada = true;
@@ -903,6 +906,7 @@ const venceBando = (bando) => !!estado.fin && (estado.fin.resultado === "victori
 
 function cuadro(ahora) {
   requestAnimationFrame(cuadro);
+  ponerSenal();
   if (!D || !estado || !terreno || ahora - antesCuadro < 1000 / DB.fps - 2) return;
   const t0 = performance.now();
   const dt = Math.min(0.25, (ahora - antesCuadro) / 1000);
@@ -1023,7 +1027,8 @@ function ponerBarra() {
 // Los botones fijos de los menús (título, parte, final): su icono delante del texto que ya traen
 function ponerMenu() {
   const M = { "m-campana": "campana", "m-libre": "libre", "m-aleatoria": "aleatoria", "m-opciones": "opciones", "b-titulo": "volver",
-    "b-titulo2": "volver", "b-titulo3": "volver", "a-batalla": "batalla", "b-volver": "volver", "b-batalla": "batalla", "b-nueva": "nueva", "b-creditos": "creditos",
+    "b-titulo2": "volver", "b-titulo3": "volver", "b-titulo4": "volver", "m-practica": "practica", "b-codice": "codice", "b-libro": "codice",
+    "b-cerrar-codice": "volver", "i-seguir": "continuar", "i-saltar": "saltar", "a-batalla": "batalla", "b-volver": "volver", "b-batalla": "batalla", "b-nueva": "nueva", "b-creditos": "creditos",
     "b-siguiente": "siguiente", "b-otra": "repetir", "b-campana": "campana", "b-seguir": "seguir" };
   for (const [id, clave] of Object.entries(M)) {
     const b = $(id);
@@ -1086,6 +1091,7 @@ const botonFormacion = (n, grupo, alPulsar, titulo) => Object.assign(
 
 function elegir(uid) {
   elegida = uid;
+  if (uid !== null) gesto(`elegir:${uid}`);
   varias = []; grupoElegido = 0;
   ponerPanel();
 }
@@ -1122,6 +1128,7 @@ function agrupar() {
 
 function ponerVarias(valor) {
   modoVarias = valor;
+  if (valor) gesto("varias");
   ponerPanel();
 }
 
@@ -1290,11 +1297,19 @@ function mostrarFin(fin) {
     });
     return tr;
   }));
+  const leccion = pedidoActual.clase === "leccion" ? pedidoActual.clave : null, tp = t.practica;
+  if (leccion && gana) marcarLeccion(leccion);
+  const otra = leccion ? P.lecciones[P.lecciones.findIndex((l) => l.clave === leccion) + 1] : null;
+  if (leccion && gana) { $("fin-titulo").textContent = tp.aprendida; $("fin-texto").textContent = ""; }
+  // el botón de volver dice a dónde vuelve: a la práctica o a la campaña
+  ponerIcono($("b-campana"), Iconos.de("menu", leccion ? "practica" : "campana"), leccion ? tp.titulo : $("b-campana").dataset.texto);
+  $("fin-resumen").hidden = $("fin-tropas").hidden = !!leccion;
   const ta = t.aleatoria, notaEtapa = !gana ? ta.nota_pierde : quedan ? ta.nota_gana : ta.nota_ultima;
-  const nota = etapa ? notaEtapa : D.mision.libre ? t.nota_libre : !gana ? t.nota_pierde : fin.cambia ? t.nota_gana : t.nota_repite;
+  const nota = leccion ? tp.nota : etapa ? notaEtapa : D.mision.libre ? t.nota_libre : !gana ? t.nota_pierde : fin.cambia ? t.nota_gana : t.nota_repite;
   $("fin-nota").textContent = gana && !fin.siguiente && !D.mision.libre ? `${t.campana_hecha} ${nota}` : nota;
-  $("b-siguiente").hidden = !(gana && (fin.siguiente || quedan));
-  $("b-siguiente").onclick = () => salir(fin.siguiente);            // en la campaña aleatoria, al pliego con la que toca
+  $("b-siguiente").hidden = !(gana && (fin.siguiente || quedan || otra));
+  // en la campaña aleatoria, al pliego con la que toca; en la práctica, derecho a la lección siguiente
+  $("b-siguiente").onclick = () => (otra ? empezarMision({ clase: "leccion", clave: otra.clave }) : salir(fin.siguiente));
   $("b-otra").classList.toggle("principal", !gana);
   $("fin").hidden = false;
 }
@@ -1308,6 +1323,9 @@ function pantalla(cual) {
   $("portada").hidden = cual !== "portada";
   $("parte").hidden = cual !== "parte";
   $("aleatoria").hidden = cual !== "aleatoria";
+  $("practica").hidden = cual !== "practica";
+  if (cual === "practica") pintarPractica();
+  if (cual !== "batalla") $("instructor").hidden = $("b-libro").hidden = true;
   $("carga").hidden = cual !== "carga";
   $("objetivos").hidden = cual !== "batalla";
   // los mandos del sonido van en la barra durante la batalla y arriba del pliego en las demás pantallas
@@ -1555,7 +1573,150 @@ function pintarAleatoria() {
     : { clase: "aleatoria", semilla: a.semilla, tamano: a.tamano });
 }
 
+// ---- práctica: lecciones con instructor y el códice ---------------------------------------------
+// Las lecciones aprendidas se guardan en el navegador; cada lección es una batalla pequeña que lleva la
+// lógica (legiones/leccion.py): la página le cuenta los gestos del jugador y pinta lo que diga el instructor.
+const CLAVE_LECCIONES = "legiones.lecciones";
+let leccionesMemoria = "[]";
+function leerLecciones() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_LECCIONES) || leccionesMemoria); } catch (error) { return JSON.parse(leccionesMemoria); }
+}
+function marcarLeccion(clave) {
+  leccionesMemoria = JSON.stringify([...new Set([...leerLecciones(), clave])]);
+  try { localStorage.setItem(CLAVE_LECCIONES, leccionesMemoria); } catch (error) { /* queda en memoria */ }
+}
+const gesto = (nombre) => { if (D && D.mision.leccion && estado) mandar("gesto", { nombre }); };
+
+function pintarPractica() {
+  const t = P.textos.practica, hechas = leerLecciones();
+  $("pr-intro").textContent = t.intro;
+  $("lecciones").replaceChildren(...P.lecciones.map((l) => {
+    const e = hechas.includes(l.clave) ? "hecha" : "abierta", b = boton("", () => empezarMision({ clase: "leccion", clave: l.clave }));
+    b.className = `mision ${e}`;
+    b.dataset.leccion = l.clave;
+    b.innerHTML = `<span class="numero"></span><span class="cuerpo"><b></b><small></small></span><span class="marca"></span>`;
+    b.children[0].textContent = String(l.numero);
+    b.children[1].firstChild.textContent = l.titulo;
+    b.children[1].lastChild.textContent = l.resumen;
+    b.children[2].textContent = t.estados[e];
+    b.children[2].prepend(Iconos.svg(Iconos.de("misiones", e)));
+    return b;
+  }));
+}
+
+// El instructor: la frase del paso, cuál es y los botones de seguir (si el paso lo espera) y saltar
+function ponerInstructor() {
+  const l = estado && estado.leccion, t = P.textos.practica, ve = !!l && !l.hecha && pantallaActual === "batalla";
+  $("instructor").hidden = !ve;
+  $("b-libro").hidden = !(pausa && pantallaActual === "batalla" && estado);
+  if (l) $("objetivos").hidden = true;
+  if (!ve) return;
+  // en la lección el campo se vuelve a encuadrar cuando el panel de abajo crece o encoge (si no, tapa a las tropas)
+  if ($("panel").offsetHeight !== altoPanel) { altoPanel = $("panel").offsetHeight; encuadrada = false; }
+  if (!$("i-retrato").firstChild) $("i-retrato").append(Iconos.svg(Iconos.de("menu", "practica")));
+  $("i-nombre").textContent = l.instructor;
+  $("i-paso").textContent = poner(t.paso, { paso: l.paso + 1, total: l.total });
+  $("i-texto").textContent = l.texto;
+  $("i-seguir").hidden = !l.continuar;
+}
+
+// Lo que señala el instructor: la primera cosa de `senala` que esté a la vista (un botón, una tropa o un punto
+// del campo), con un círculo que late y una flecha. Se recoloca en cada cuadro: el campo se mueve con la cámara.
+function blancoSenal(s) {
+  const R = P.portada.practica, S = R.senal, [clave, valor] = Object.entries(s)[0];
+  const deBoton = (selector) => {
+    const b = document.querySelector(selector), c = b && b.offsetParent !== null ? b.getBoundingClientRect() : null;
+    return c && c.width ? { x: c.x + c.width / 2, y: c.y + c.height / 2, r: Math.max(c.width, c.height) / 2 + S.margen_px } : null;
+  };
+  const deCampo = (x, y, metros) => { const [px, py] = aPantalla(x, y); return { x: px, y: py, r: Math.max(S.min_px, metros * camara.z) }; };
+  switch (clave) {
+    case "mando": return deBoton(R.mandos[valor]);
+    case "formacion": case "formacion_grupo": return deBoton(poner(R[clave], { valor }));
+    case "tropa": { const u = unidad(valor); return viva(u) ? deCampo(u.pos[0], u.pos[1], S.tropa_m) : null; }
+    case "punto": return deCampo(valor[0], valor[1], S.punto_m);
+    default: return null;
+  }
+}
+function ponerSenal() {
+  const l = estado && estado.leccion, caja = $("senal");
+  const ve = !!l && !l.hecha && pantallaActual === "batalla" && $("fin").hidden && $("codice").hidden;
+  const b = ve ? l.senala.map(blancoSenal).find(Boolean) : null;
+  caja.hidden = !b;
+  if (!b) return;
+  Object.assign(caja.style, { left: `${b.x - b.r}px`, top: `${b.y - b.r}px`, width: `${2 * b.r}px`, height: `${2 * b.r}px` });
+  caja.classList.toggle("abajo", b.y < innerHeight * P.portada.practica.senal.flecha_abajo_hasta);
+}
+
+// El códice: tres pestañas de fichas que vienen hechas de la lógica (legiones/codice.py). En batalla se abre
+// desde la pausa y al cerrarlo se sigue en pausa.
+let pestanaCodice = "", hojaCodice = null;
+let altoPanel = 0;
+function abrirCodice() {
+  pestanaCodice ||= P.portada.practica.pestana;
+  $("c-titulo").textContent = P.codice.textos.titulo;
+  $("codice").hidden = false;
+  $("codice").scrollTop = 0;
+  pintarCodice();
+}
+function cerrarCodice() { $("codice").hidden = true; }
+// La figura de una tropa, de una hoja de figuras pintada para el códice la primera vez que se abre
+function figuraCodice(lienzo, tipo) {
+  hojaCodice ||= Plomo.hacer(P.plomo, P.codice.tropas.map((x) => x.clave), {}, P.portada.practica.hoja);
+  const anims = hojaCodice.fichas[tipo][0], f = (anims.quieto_a || anims.quieto).luces[0][0], g = lienzo.getContext("2d");
+  const k = Math.min(lienzo.width / f.w, lienzo.height / f.h);
+  g.drawImage(hojaCodice.lienzo, f.x, f.y, f.w, f.h, (lienzo.width - f.w * k) / 2, (lienzo.height - f.h * k) / 2, f.w * k, f.h * k);
+}
+function barraCodice(b) {
+  const fila = elemento("div", ""), riel = elemento("i", "", elemento("u", ""));
+  fila.className = "cbarra";
+  riel.firstChild.style.width = `${Math.round(b.parte * 100)}%`;
+  fila.append(elemento("span", b.nombre), riel, elemento("b", b.texto));
+  return fila;
+}
+function sabenCodice(rotulo, nombres, grupo) {
+  const caja = elemento("div", "", elemento("b", rotulo));
+  caja.className = "saben";
+  caja.append(...nombres.map((n) => { const e = elemento("span", ""); e.append(Iconos.svg(Iconos.de(grupo, n, Iconos.de("grupos", "grupo"))), n); return e; }));
+  return caja;
+}
+function rasgosCodice(rasgos) {
+  const m = P.textos.practica.marcas;
+  const ul = elemento("ul", "");
+  ul.append(...rasgos.map((r) => { const li = elemento("li", r.texto); li.className = r.bueno ? "mas" : "menos"; li.dataset.marca = r.bueno ? m.mas : m.menos; return li; }));
+  return ul;
+}
+function pintarCodice() {
+  const K = P.codice, t = K.textos, px = P.portada.practica.figura_px, dpr = Math.min(devicePixelRatio || 1, 2);
+  $("c-pestanas").replaceChildren(...Object.entries(t.pestanas).map(([clave, nombre]) => {
+    const b = boton(nombre, () => { pestanaCodice = clave; pintarCodice(); $("codice").scrollTop = 0; });
+    b.classList.toggle("activo", clave === pestanaCodice);
+    b.dataset.pestana = clave;
+    return b;
+  }));
+  const cabeza = (f, adorno, bajo) => {
+    const c = elemento("div", ""), h = elemento("h4", f.nombre, bajo ? elemento("small", bajo) : null);
+    c.className = "cabeza";
+    c.append(...adorno, h);
+    return c;
+  };
+  const ficha = (f, ...partes) => { const s = elemento("section", ""); s.className = "cficha"; s.dataset.ficha = f.clave; s.append(...partes.filter(Boolean)); return s; };
+  const fichas = {
+    tropas: () => K.tropas.map((f) => {
+      const lienzo = Object.assign(document.createElement("canvas"), { width: px * dpr, height: px * dpr });
+      lienzo.style.width = lienzo.style.height = `${px}px`;
+      figuraCodice(lienzo, f.clave);
+      return ficha(f, cabeza(f, [lienzo, Iconos.svg(Iconos.de("tipos", f.clave))], f.clase_nombre), elemento("p", f.uso),
+        ...f.barras.map(barraCodice), sabenCodice(t.formaciones, f.formaciones, "formaciones"), rasgosCodice(f.rasgos));
+    }),
+    formaciones: () => K.formaciones.map((f) => ficha(f, cabeza(f, [Iconos.svg(Iconos.de("formaciones", f.clave))]), elemento("p", f.uso),
+      sabenCodice(t.saben, f.tipos, "tipos"), elemento("h3", t.cobertura), ...f.cobertura.map(barraCodice), rasgosCodice(f.rasgos))),
+    terrenos: () => K.terrenos.map((f) => ficha(f, cabeza(f, []), elemento("p", f.uso), f.rasgos.length ? rasgosCodice(f.rasgos) : null)),
+  };
+  $("c-fichas").replaceChildren(...fichas[pestanaCodice]());
+}
+
 // `pedido`: {clase: "mision", nombre, campana} | {clase: "aleatoria", semilla, tamano} | {clase: "etapa", semilla, n, etapa}
+// | {clase: "leccion", clave}
 // (o solo el nombre de una misión)
 let pedidoActual = null;
 function empezarMision(pedido) {
@@ -1599,7 +1760,8 @@ async function abrirCreditos() {
 
 // Deja la batalla y vuelve a la portada (o al parte de la misión `abrir`)
 function salir(abrir = null) {
-  trasPortada = pedidoActual && pedidoActual.clase !== "mision" ? "aleatoria" : D && D.mision.libre ? "titulo" : "portada";
+  const vuelve = { leccion: "practica", aleatoria: "aleatoria", etapa: "aleatoria" }[pedidoActual && pedidoActual.clase];
+  trasPortada = vuelve || (D && D.mision.libre ? "titulo" : "portada");
   Altavoz.salir();
   fichaMision += 1;
   mandar("salir");
@@ -1612,12 +1774,15 @@ function ponerPausa(valor) {
   pausa = valor;
   Altavoz.pausa(valor);
   mandar("pausa", { valor });
+  gesto(valor ? "pausa" : "seguir");
   ponerBarra();
+  if (P) ponerInstructor();
 }
 
 function cambiarVelocidad() {
   velocidad = (velocidad + 1) % D.mando.velocidades.length;
   mandar("velocidad", { valor: D.mando.velocidades[velocidad] });
+  gesto("velocidad");
   ponerBarra();
 }
 
@@ -1627,7 +1792,7 @@ function reiniciar() {
 
 $("b-pausa").onclick = () => ponerPausa(!pausa);
 $("b-velocidad").onclick = cambiarVelocidad;
-$("b-encuadrar").onclick = () => estado && encuadrar();
+$("b-encuadrar").onclick = () => { if (estado) { encuadrar(); gesto("encuadrar"); } };
 $("b-reiniciar").onclick = reiniciar;
 $("b-otra").onclick = reiniciar;
 $("b-seguir").onclick = () => { $("fin").hidden = true; };
@@ -1637,7 +1802,12 @@ $("b-creditos").onclick = abrirCreditos;
 $("b-cerrar-creditos").onclick = cerrarCreditos;
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("creditos").hidden) cerrarCreditos(); });
 $("b-volver").onclick = () => pantalla(misionVista && misionVista.libre ? "titulo" : "portada");
-$("b-titulo").onclick = $("b-titulo2").onclick = $("b-titulo3").onclick = () => pantalla("titulo");
+$("b-titulo").onclick = $("b-titulo2").onclick = $("b-titulo3").onclick = $("b-titulo4").onclick = () => pantalla("titulo");
+$("m-practica").onclick = () => pantalla("practica");
+$("b-codice").onclick = $("b-libro").onclick = abrirCodice;
+$("b-cerrar-codice").onclick = cerrarCodice;
+$("i-seguir").onclick = () => gesto("continuar");
+$("i-saltar").onclick = () => mandar("saltar");
 $("m-campana").onclick = () => pantalla("portada");
 $("m-opciones").onclick = () => pantalla("opciones");
 $("m-libre").onclick = () => { const libre = P.misiones.find((m) => m.libre); if (libre) mostrarParte(libre); };

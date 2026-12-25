@@ -30,6 +30,16 @@
 </header>
 
 <div id="bajo-barra">
+  <!-- Práctica: el instructor dice el paso de la lección y espera -->
+  <aside id="instructor" hidden>
+    <div id="i-retrato"></div>
+    <div class="cuerpo">
+      <div class="fila"><b id="i-nombre"></b><small id="i-paso"></small></div>
+      <p id="i-texto"></p>
+      <div class="fila"><button id="i-seguir" class="principal">Seguir</button><button id="i-saltar">Saltar</button></div>
+    </div>
+  </aside>
+  <button id="b-libro" hidden>Códice</button>
   <aside id="objetivos" hidden>
     <b id="o-titulo"></b>
     <ul id="o-lista"></ul>
@@ -59,6 +69,8 @@
     sobre cada una, eliges varias; «Agrupar» las deja en un grupo que se elige de un toque.</div>
 </section>
 
+<div id="senal" hidden><i></i></div>
+
 <div id="fin" class="tablilla" hidden>
   <div id="fin-emblema"></div>
   <h2 id="fin-titulo"></h2>
@@ -67,7 +79,7 @@
   <table id="fin-tropas"></table>
   <p id="fin-nota"></p>
   <div class="fila">
-    <button id="b-siguiente" class="principal">Siguiente misión</button>
+    <button id="b-siguiente" class="principal">Siguiente</button>
     <button id="b-otra">Repetir</button>
     <button id="b-campana">Campaña</button>
     <button id="b-seguir">Seguir mirando</button>
@@ -83,6 +95,7 @@
     <p class="lema">La guerra de las Galias</p>
     <nav id="menu">
       <button id="m-campana" class="principal">Campaña</button>
+      <button id="m-practica">Práctica</button>
       <button id="m-libre">Batalla libre</button>
       <button id="m-aleatoria">Batalla aleatoria</button>
       <button id="m-opciones">Opciones</button>
@@ -136,6 +149,25 @@
       <button id="b-volver">Volver</button>
       <button id="b-batalla" class="principal">A la batalla</button>
     </div>
+  </div>
+</section>
+
+<!-- Práctica: las lecciones y la entrada al códice -->
+<section id="practica" class="pantalla" hidden>
+  <div class="pliego">
+    <div class="fila cabecera"><button id="b-titulo4">Menú</button><h2>Práctica</h2></div>
+    <p id="pr-intro"></p>
+    <div id="lecciones"></div>
+    <div class="fila pie"><button id="b-codice">Códice</button></div>
+  </div>
+</section>
+
+<!-- Códice: fichas de tropas, formaciones y terrenos (se abre desde Práctica y desde la pausa) -->
+<section id="codice" hidden>
+  <div class="pliego">
+    <div class="fila cabecera"><button id="b-cerrar-codice">Volver</button><h2 id="c-titulo"></h2></div>
+    <div id="c-pestanas" class="fila"></div>
+    <div id="c-fichas"></div>
   </div>
 </section>
 

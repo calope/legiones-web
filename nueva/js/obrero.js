@@ -4,7 +4,8 @@
 // Mensajes que manda:  carga (texto de progreso), listo, portada, parte, inicio, estado, respuesta,
 //                      mandado, medida, error.
 // `mision` y `parte` llevan `clase`: "mision" (una de campaña o libre, por `nombre` y `campana`),
-// "aleatoria" (`semilla`, `tamano`) o "etapa" (`semilla`, `etapa`, `n`: una batalla de una campaña aleatoria).
+// "aleatoria" (`semilla`, `tamano`), "etapa" (`semilla`, `etapa`, `n`: una batalla de una campaña aleatoria)
+// o "leccion" (`clave`: una lección de la práctica; con ella valen `gesto` {nombre} y `saltar`).
 // La campaña guardada (JSON) la tiene la página (localStorage) y viaja en `guardado`.
 const RAIZ = "/app";
 let pyodide = null, puente = null, partida = null, datos = null;
@@ -18,6 +19,7 @@ const partidas = {
     : puente.Partida(a.nombre, texto(a.guardado), texto(a.dificultad))),
   aleatoria: (a) => puente.batalla_aleatoria(a.semilla, texto(a.dificultad), texto(a.tamano)),
   etapa: (a) => puente.batalla_de_campana_aleatoria(a.semilla, a.etapa, a.n, texto(a.dificultad)),
+  leccion: (a) => puente.leccion_(a.clave),
 };
 const partes = {
   aleatoria: (a) => puente.parte_aleatorio(a.semilla, texto(a.dificultad), texto(a.tamano)),
@@ -100,6 +102,8 @@ const atender = {
   portada: (m) => decir("portada", { texto: puente.portada(m.guardado || "", m.dificultad || "", m.campana || ""), abrir: m.abrir || null }),
   parte: (m) => decir("parte", { clase: m.clase, pedido: m, texto: partes[m.clase](m) }),
   mision: (m) => { actual = m; empezar(); },
+  gesto: (m) => { if (partida) { partida.gesto(m.nombre); mandarEstado(0); } },     // práctica: lo que hace el jugador
+  saltar: () => { if (partida) { partida.saltar(); mandarEstado(0); } },
   salir: () => salir(),
   reiniciar: () => actual && empezar(),
   pilotar: () => partida && partida.pilotar(),
