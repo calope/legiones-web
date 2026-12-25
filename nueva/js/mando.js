@@ -175,6 +175,7 @@ const recibir = {
     figuras.clear();
     radios.clear();
     prepararFiguras();
+    Obras.inicio(D, { info, ordenar, avisar, vista: vistaDe });
     destellos = [];
     medidas.length = 0;
     estado = null;
@@ -204,6 +205,7 @@ const recibir = {
     vuelo = new Float32Array(m.vuelo);
     tomarSoldados(e, new Float32Array(m.soldados));
     anotarEstado(e);
+    Obras.estado(e, tAnim);
     e.bajas.forEach(([x, y, uid]) => { marcarCaido(x, y, uid); const u = peanas && unidad(uid); if (u) Peana.baja(u, x, y, tAnim); });
     e.chispas.forEach(([x, y, clase]) => chispa(x, y, clase));
     e.avisos.forEach(([uid, texto, tipo]) => Efectos.callado(tipo) || avisar(`${info(uid).nombre}: ${texto}`, colores(info(uid).bando)[0]));
@@ -943,6 +945,8 @@ function cuadro(ahora) {
   dibujarZonas();
   dibujarRadios();
   mundo();
+  Obras.suelo(ctx, z, tAnim);                        // fosos y empalizadas, bajo las tropas
+  mundo();
   if (conPeanas) {                                   // por pasadas: ninguna peana tapa a las figuras de otra
     const vivas = estado.unidades.filter(viva);
     for (const u of vivas) moverTropa(u, pasos);
@@ -957,6 +961,7 @@ function cuadro(ahora) {
     if (conFiguras) dibujarTropaFiguras(u); else dibujarTropa(u);
   }
   mundo();
+  Obras.encima(ctx, z, tAnim, pasoVisto, estado.unidades);   // las piezas de las máquinas, el fuego y el trazo de la obra que se manda
   dibujarVuelo();
   Efectos.dibujar(ctx, tAnim, z, estado.unidades);
   mundo();
@@ -1107,6 +1112,8 @@ function ponerBarras(valores) {
 }
 
 const ordenar = (orden, uid = elegida) => uid !== null && mandar("orden", { unidad: uid, orden });
+// Un botón de orden: la manda o, si lleva `gesto`, empieza el trazo de una obra (js/obras.js)
+const pulsar = (o) => (o.gesto ? Obras.trazar(o.gesto, elegida) : ordenar(o.orden));
 
 // Los botones de orden salen de la configuración (mando.botones): qué hay que saber, rótulo, orden, tecla e icono
 const botonFormacion = (n, grupo, alPulsar, titulo) => Object.assign(
@@ -1257,7 +1264,7 @@ function ponerPanel() {
     $("f-formaciones").replaceChildren(...(propias && i.ordenes.includes("formar") ? i.formaciones : [])
       .map((n) => botonFormacion(n, "formaciones", () => ordenar(["formar", n]))));
     $("f-ordenes").replaceChildren(...D.mando.botones.filter((o) => propias && i.ordenes.includes(o.sabe))
-      .map((o) => botonIcono(o.icono, o.texto, () => ordenar(o.orden), tituloTecla(o.texto, o.tecla))));
+      .map((o) => botonIcono(o.icono, o.texto, () => pulsar(o), tituloTecla(o.texto, o.tecla))));
     if (propias && suyo) $("f-grupo").append(botonIcono(Iconos.de("grupos", "sacar"), poner(D.mando.grupos.sacar, suyo), () => mandar("mandar", { orden: ["quitar", u.id] })));
   }
   $("f-nombre").textContent = i.nombre;
@@ -1892,6 +1899,7 @@ function tocar(x, y) {
   if (!estado) return;
   if (elegida !== null && !unidad(elegida)) elegida = null;
   const u = tropaEn(x, y), sel = elegidas();
+  if (Obras.toque(x, y, u, sel)) return;           // el trazo de «Fortificar», o una empalizada ajena
   if (u && mia(u.id)) return modoVarias && manda(u) ? alternar(u.id) : elegir(u.id);
   if (!sel.length) return u ? elegir(u.id) : undefined;
   if (sel.length > 1 || grupoElegido) aTodas(u ? ["atacar", u.id] : ["ir", [x, y]]);
@@ -2013,7 +2021,7 @@ addEventListener("keydown", (e) => {
   };
   const de = D.mando.botones.find((o) => o.tecla === tecla && elegida !== null && mia(elegida) && info(elegida).ordenes.includes(o.sabe));
   const numero = Number(tecla) >= 1 && propias[Number(tecla) - 1] !== undefined;
-  const accion = fijas[tecla] || (de && (() => ordenar(de.orden))) || (numero && (() => elegir(propias[Number(tecla) - 1])));
+  const accion = fijas[tecla] || (de && (() => pulsar(de))) || (numero && (() => elegir(propias[Number(tecla) - 1])));
   if (!accion) return;
   e.preventDefault();
   accion();
