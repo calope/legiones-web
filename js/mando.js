@@ -1,5 +1,5 @@
 // Mando en vivo: enseña la campaña y el parte de cada misión, dibuja el estado que manda el
-// obrero (Pyodide con la lógica) y le pasa las órdenes del jugador. La campaña (misiones ganadas y
+// obrero (la lógica: el núcleo de Swift en WebAssembly o Python en Pyodide) y le pasa las órdenes del jugador. La campaña (misiones ganadas y
 // tropas veteranas) se guarda en localStorage como JSON; quien la entiende es la lógica. Todos los colores, tamaños y textos llegan en `D` (YAML de la lógica,
 // de la vista cenital y de config/mando.yaml); aquí no hay cifras de juego.
 "use strict";
@@ -8,7 +8,8 @@ const $ = (id) => document.getElementById(id);
 const lienzo = $("campo");
 const ctx = lienzo.getContext("2d");
 const VERSION = new URL(document.currentScript.src).search;    // «?v=…» que pone el despliegue: el obrero y el paquete, de la misma
-const obrero = new Worker(`js/obrero.js${VERSION}`);
+const NUCLEO = new URLSearchParams(location.search).get("nucleo");   // ?nucleo=python: la lógica de Python (Pyodide), para comparar
+const obrero = new Worker(`js/obrero.js${VERSION}${NUCLEO ? `${VERSION ? "&" : "?"}nucleo=${encodeURIComponent(NUCLEO)}` : ""}`);
 const PI = Math.PI;
 const SOLDADO = 5, VUELO = 9;                       // columnas de las tablas del puente
 const GIRO_PAPEL = [0, -PI / 2, PI / 2, PI, 0];     // hacia dónde mira cada papel bajo techo
