@@ -1,4 +1,7 @@
-// Obrero: aquí vive Pyodide con la lógica de Legiones. La página solo dibuja y manda órdenes.
+// Obrero: aquí vive la lógica de Legiones. La página solo dibuja y manda órdenes.
+// La lógica es el núcleo de Swift en WebAssembly (js/logica-swift.js) o, para comparar, la de Python en Pyodide
+// (js/logica-python.js): lo dice ?nucleo=swift|python (lo pasa la página) o, si no, config/nucleo.yaml
+// (nucleo/arranque.json). Las dos dan lo mismo: aquí está lo común (el latido y los mensajes).
 // Mensajes que recibe: {tipo: "portada"|"mision"|"parte"|"salir"|"pausa"|"velocidad"|"orden"|"reiniciar"|
 //                             "mandar"|"pilotar"|"medir", ...}
 // Mensajes que manda:  carga (texto de progreso), listo, portada, parte, inicio, estado, respuesta,
@@ -7,65 +10,42 @@
 // "aleatoria" (`semilla`, `tamano`), "etapa" (`semilla`, `etapa`, `n`: una batalla de una campaña aleatoria)
 // o "leccion" (`clave`: una lección de la práctica; con ella valen `gesto` {nombre} y `saltar`).
 // La campaña guardada (JSON) la tiene la página (localStorage) y viaja en `guardado`.
-const RAIZ = "/app";
-let pyodide = null, puente = null, partida = null, datos = null;
+//
+// Cada lógica deja en `self.Logica`: arrancar(arranque, decir, raiz) (promesa), portada(m) y parte(m) (texto JSON) y
+// partida(m), con inicio() → [texto, terreno, altura], tic(pasos) → [texto, soldados, vuelo] (ArrayBuffer),
+// ordenar(tropa, orden) y mandar(orden) (texto JSON), gesto(nombre), saltar(), pilotar() y cerrar().
+"use strict";
+const VERSION = new URLSearchParams(self.location.search);
+const PEDIDA = VERSION.get("nucleo");
+VERSION.delete("nucleo");
+const CONSULTA = String(VERSION) ? `?${VERSION}` : "";                 // «?v=…» del despliegue, para lo que se baja
+const RAIZ = new URL("../", self.location);                           // ui/mando
+const ruta = (r) => new URL(r + CONSULTA, RAIZ).href;
+
+let partida = null, datos = null;
 let pausa = false, velocidad = 1, deuda = 0, antes = 0, reloj = null;
 let actual = null;            // el mensaje `mision` de la batalla en marcha (para reiniciarla)
 
-// Cómo arranca la lógica cada clase de batalla, y el parte que enseña antes de empezarla
-const texto = (v) => v || "";
-const partidas = {
-  mision: (a) => (a.campana ? puente.mision_de_campana(a.campana, a.nombre, texto(a.guardado), texto(a.dificultad))
-    : puente.Partida(a.nombre, texto(a.guardado), texto(a.dificultad))),
-  aleatoria: (a) => puente.batalla_aleatoria(a.semilla, texto(a.dificultad), texto(a.tamano)),
-  etapa: (a) => puente.batalla_de_campana_aleatoria(a.semilla, a.etapa, a.n, texto(a.dificultad)),
-  leccion: (a) => puente.leccion_(a.clave),
-};
-const partes = {
-  aleatoria: (a) => puente.parte_aleatorio(a.semilla, texto(a.dificultad), texto(a.tamano)),
-  etapa: (a) => puente.campana_aleatoria(a.semilla, a.n, texto(a.dificultad)),
-};
-
 const decir = (tipo, cosas = {}, ceder = []) => self.postMessage({ tipo, ...cosas }, ceder);
 
-// Una tupla de Python (texto, bytes, bytes...) pasa a [texto, ArrayBuffer, ...] y suelta el proxy
-function sacar(proxy) {
-  const piezas = proxy.toJs();
-  proxy.destroy();
-  return piezas.map((p) => (typeof p === "string" ? p : p.slice().buffer));
-}
-
 async function arrancar() {
-  decir("carga", { texto: "Bajando el paquete del juego…" });
-  const registros = await (await fetch(new URL(`../paquete.json${self.location.search}`, self.location))).json();
-  const ficheros = new Map(registros);
-  const arranque = JSON.parse(ficheros.get("arranque.json"));
-  decir("carga", { texto: "Cargando Python (Pyodide)…" });
-  importScripts(arranque.pyodide + "pyodide.js");
-  pyodide = await loadPyodide({ indexURL: arranque.pyodide });
-  decir("carga", { texto: "Cargando " + arranque.paquetes.join(", ") + "…" });
-  await pyodide.loadPackage(arranque.paquetes);
-  decir("carga", { texto: "Preparando la campaña…" });
-  for (const [ruta, texto] of ficheros) {
-    const destino = `${RAIZ}/${ruta}`;
-    pyodide.FS.mkdirTree(destino.slice(0, destino.lastIndexOf("/")));
-    pyodide.FS.writeFile(destino, texto);
-  }
-  pyodide.runPython(`import sys; sys.path.insert(0, "${RAIZ}")`);
-  puente = pyodide.pyimport("puente");
-  decir("listo");
+  const arranque = await (await fetch(ruta("nucleo/arranque.json"))).json();
+  const cual = arranque[PEDIDA] ? PEDIDA : arranque.defecto;
+  importScripts(new URL(arranque[cual].guion + CONSULTA, self.location).href);
+  await self.Logica.arrancar(arranque[cual], decir, ruta);
+  decir("listo", { nucleo: cual });
 }
 
 function salir() {
   clearTimeout(reloj);
-  if (partida) partida.destroy();
+  if (partida) partida.cerrar();
   partida = null;
 }
 
 function empezar() {
   salir();
-  partida = partidas[actual.clase || "mision"](actual);
-  const [texto, terreno, altura] = sacar(partida.inicio());
+  partida = self.Logica.partida(actual);
+  const [texto, terreno, altura] = partida.inicio();
   datos = JSON.parse(texto);
   deuda = 0;
   decir("inicio", { texto, terreno, altura }, [terreno, altura]);
@@ -77,7 +57,7 @@ function empezar() {
 
 function mandarEstado(pasos) {
   const t0 = performance.now();
-  const [texto, soldados, vuelo] = sacar(partida.tic(pasos));
+  const [texto, soldados, vuelo] = partida.tic(pasos);
   decir("estado", { texto, soldados, vuelo, pasos, ms: performance.now() - t0 }, [soldados, vuelo]);
 }
 
@@ -99,8 +79,8 @@ function latir() {
 const atender = {
   pausa: (m) => { pausa = m.valor; antes = performance.now(); },
   velocidad: (m) => { velocidad = m.valor; },
-  portada: (m) => decir("portada", { texto: puente.portada(m.guardado || "", m.dificultad || "", m.campana || ""), abrir: m.abrir || null }),
-  parte: (m) => decir("parte", { clase: m.clase, pedido: m, texto: partes[m.clase](m) }),
+  portada: (m) => decir("portada", { texto: self.Logica.portada(m), abrir: m.abrir || null }),
+  parte: (m) => decir("parte", { clase: m.clase, pedido: m, texto: self.Logica.parte(m) }),
   mision: (m) => { actual = m; empezar(); },
   gesto: (m) => { if (partida) { partida.gesto(m.nombre); mandarEstado(0); } },     // práctica: lo que hace el jugador
   saltar: () => { if (partida) { partida.saltar(); mandarEstado(0); } },
@@ -122,7 +102,7 @@ const atender = {
   medir: (m) => {                         // pasos a toda máquina, para saber cuánto da el equipo
     if (!partida) return;
     const t0 = performance.now();
-    for (let i = 0; i < m.pasos; i += m.tanda) partida.tic(m.tanda).destroy();
+    for (let i = 0; i < m.pasos; i += m.tanda) partida.tic(m.tanda);
     decir("medida", { pasos: m.pasos, pasos_s: (m.pasos / (performance.now() - t0)) * 1000 });
     antes = performance.now();
   },
