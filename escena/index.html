@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Legiones</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:,">
+<meta name="version" content="9a0c88cce">
+<link rel="stylesheet" href="estilo.css?v=9a0c88cce">
+</head>
+<body>
+<div id="caja"><canvas id="lienzo"></canvas></div>
+
+<header id="barra" hidden>
+  <button id="b-menu" class="chico"></button>
+  <div id="titulo"><strong id="t-mision"></strong><small id="t-objetivo"></small></div>
+  <div id="marcador"></div>
+  <span id="reloj"></span>
+  <button id="b-pausa" class="chico"></button>
+  <button id="b-velocidad" class="chico"></button>
+  <small id="fps"></small>
+</header>
+
+<div id="leccion" hidden><small id="l-quien"></small><p id="l-texto"></p><button id="l-seguir" class="principal chico"></button></div>
+<div id="avisos"></div>
+
+<aside id="ficha" hidden>
+  <div class="cabeza"><strong id="f-nombre"></strong><button id="f-cerrar" class="chico"></button></div>
+  <dl id="f-filas"></dl>
+  <p id="f-ayuda" class="tenue"></p>
+  <div id="f-ordenes" class="fila"></div>
+</aside>
+<p id="pista" class="tenue" hidden></p>
+
+<div id="carga" class="capa"><p id="carga-texto"></p></div>
+
+<div id="menu" class="capa" hidden>
+  <h1 id="m-titulo"></h1>
+  <p id="m-subtitulo" class="tenue"></p>
+  <p id="m-elegir"></p>
+  <div id="m-lista"></div>
+  <small id="m-semilla" class="tenue"></small>
+</div>
+
+<div id="fin" class="capa" hidden>
+  <h1 id="fin-titulo"></h1>
+  <p id="fin-texto"></p>
+  <button id="fin-otra" class="principal"></button>
+</div>
+
+<script src="js/vista-pixi.js?v=9a0c88cce"></script>
+</body>
+</html>
