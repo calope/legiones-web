@@ -1,0 +1,22 @@
+{
+ "defecto": "swift",
+ "swift": {
+  "guion": "logica-swift.js",
+  "wasm": "nucleo/legiones.wasm",
+  "config": "nucleo/config.json",
+  "textos": {
+   "bajar": "Bajando el juego…",
+   "preparar": "Preparando la campaña…"
+  }
+ },
+ "python": {
+  "guion": "logica-python.js",
+  "paquete": "paquete.json",
+  "textos": {
+   "bajar": "Bajando el paquete del juego…",
+   "pyodide": "Cargando Python (Pyodide)…",
+   "paquetes": "Cargando {paquetes}…",
+   "preparar": "Preparando la campaña…"
+  }
+ }
+}
