@@ -197,6 +197,10 @@ Kresiek The Furry — «AMB Morning Sounds (Perfect Loop)». CC0 1.0 (https://cr
     Ficheros: ambiente/ambiente_pajaros_01
     Cambios: recortado; convertido en bucle con fundido cruzado de 2.0 s; estéreo; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
 
+Kresiek The Furry — «AMB Rain Loop 1». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://opengameart.org/content/amb-rain-loop-1
+    Ficheros: ambiente/lluvia_suave_01
+    Cambios: recortado; convertido en bucle de 24.00 s con fundido cruzado de igual potencia de 3.0 s; estéreo; filtro paso alto a 60 Hz; normalizado a −20 LUFS; convertido a Ogg/Opus y MP3
+
 leonelmail — «BODY FALL - V HVY - DIRT». CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). https://freesound.org/people/leonelmail/sounds/504626/
     Ficheros: muertes/caida_01
     Cambios: silencios de inicio y final eliminados; fundidos de entrada y salida; mezclado a mono; filtro paso alto a 30 Hz; normalizado; convertido a Ogg/Opus y MP3
