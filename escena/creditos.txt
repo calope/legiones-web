@@ -1,5 +1,7 @@
 CRÉDITOS
 
+© calope. Todos los derechos reservados.
+
 Legiones usa grabaciones de terceros con licencia libre (CC0, CC BY y OGA-BY). Todas se han adaptado para el juego: recortadas, normalizadas, a veces mezcladas a mono, y convertidas a Ogg/Opus y MP3. Aquí están las que suenan en esta página: las de la portada y las del ambiente y la tortuga.
 
 
@@ -330,7 +332,8 @@ Figuras cenitales de los soldados y escudos: Carlos López Pérez, autor del jue
 
 LIBRERÍAS
 
-Swift para WebAssembly (el núcleo de la batalla) — Apache 2.0 con excepción de biblioteca de ejecución. https://swift.org
+Biblioteca estándar y runtime de Swift, y Foundation (swift-foundation) — el núcleo de la batalla, compilado a WebAssembly. Apache 2.0 con excepción de biblioteca de ejecución. https://swift.org
+wasi-libc — la biblioteca de C de WebAssembly, dentro del núcleo. Apache 2.0 con excepción LLVM, o MIT; parte de musl (MIT, su aviso abajo). https://github.com/WebAssembly/wasi-libc
 @xmldom/xmldom 0.8.15 — MIT. https://github.com/xmldom/xmldom
 colord 2.14.1 — MIT. https://github.com/omgovich/colord.git
 earcut 3.3.0 — ISC. git://github.com/mapbox/earcut.git
@@ -522,3 +525,26 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+— musl (en wasi-libc) —
+
+Copyright © 2005-2020 Rich Felker, et al.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
